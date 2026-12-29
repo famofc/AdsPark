@@ -941,13 +941,13 @@ function submitPlanPayment(){
       var receipt=canvas.toDataURL('image/jpeg',0.72);
       var latest=DB.reload();
       if(latest.paymentRequests.some(function(r){return String(r.transactionId||'').toLowerCase()===tx.toLowerCase();})){alert('This transaction ID has already been submitted.');return;}
-      var req={id:uid(),userId:u.id,username:u.username,planId:plan.id,planName:plan.title,method:method.name,methodId:method.id,amount:amount,originalAmount:Number(plan.fee),couponCode:coupon?coupon.code:'',discount:discount,transactionId:tx,receipt:receipt,status:'Pending',submittedAt:Date.now(),reviewAfter:Date.now()+600000};
+      var req={id:uid(),userId:u.id,username:u.username,planId:plan.id,planName:plan.title,method:method.name,methodId:method.id,amount:amount,originalAmount:Number(plan.fee),couponCode:coupon?coupon.code:'',discount:discount,transactionId:tx,receipt:receipt,status:'Pending',submittedAt:Date.now(),reviewAfter:Date.now()};
       latest.paymentRequests=latest.paymentRequests||[];latest.paymentRequests.push(req);
       if(coupon){var c=(latest.coupons||[]).find(function(x){return x.id===coupon.id;});if(c)c.usedCount=(c.usedCount||0)+1;}
       DB._cache=latest;DB.save();
       if(!latest.paymentRequests.some(function(x){return x.id===req.id;})){alert('Could not save payment request. Please try a smaller screenshot or clear browser storage.');return;}
       adminLog('plan_payment_submitted',u.username+' / '+plan.title);
-      document.getElementById('buyPaymentStatus').innerHTML='Request submitted successfully. Please wait <b id="paymentWait">10:00</b> for the review window. Your plan activates only after admin verification.';
+      document.getElementById('buyPaymentStatus').innerHTML='Request submitted successfully. Admin will review and activate your plan shortly.';
       startPaymentWait(req.id);window.__adsParkCoupon=null;
     };
     img.src=reader.result;
@@ -2185,9 +2185,9 @@ function viewPaymentReceipt(id){
 }
 function adminPaymentRequests(){
   var db=DB.reload(),items=db.paymentRequests||[];
-  var html='<div class="admin-head"><div><h1>Payment Requests</h1><p>Open and verify each receipt. Approval and rejection activate after the 10-minute review window.</p></div></div><div class="admin-card"><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Method</th><th>Amount</th><th>Transaction ID</th><th>Receipt</th><th>Status</th><th>Wait</th><th>Actions</th></tr></thead><tbody>';
+  var html='<div class="admin-head"><div><h1>Payment Requests</h1><p>Open and verify each receipt. Approve or reject immediately after checking the transaction.</p></div></div><div class="admin-card"><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Method</th><th>Amount</th><th>Transaction ID</th><th>Receipt</th><th>Status</th><th>Wait</th><th>Actions</th></tr></thead><tbody>';
   html+=items.length?items.slice().reverse().map(function(r){
-    var ready=!r.reviewAfter||Date.now()>=Number(r.reviewAfter),pending=r.status==='Pending';
+    var ready=true,pending=r.status==='Pending';  /* review wait removed — admin can act immediately */
     return '<tr><td>'+esc(r.username)+'</td><td>'+esc(r.planName||'—')+'</td><td>'+esc(r.method)+'</td><td>'+money(r.amount)+'</td><td class="mono">'+esc(r.transactionId)+'</td><td>'+(r.receipt?'<button type="button" class="admin-btn ghost" onclick="viewPaymentReceipt(\''+r.id+'\')">View Screenshot</button>':'<span class="txt-muted">No receipt</span>')+'</td><td>'+esc(r.status)+'</td><td><span class="payment-review-count" data-review-after="'+Number(r.reviewAfter||0)+'">'+(ready?'Ready':'Calculating…')+'</span></td><td>'+(pending?'<button type="button" class="admin-btn ok payment-review-action" data-review-after="'+Number(r.reviewAfter||0)+'" '+(!ready?'disabled':'')+' onclick="adminReviewDeposit(\''+r.id+'\',true)">Approve</button> <button type="button" class="admin-btn danger payment-review-action" data-review-after="'+Number(r.reviewAfter||0)+'" '+(!ready?'disabled':'')+' onclick="adminReviewDeposit(\''+r.id+'\',false)">Reject</button>':'—')+'</td></tr>';
   }).join(''):'<tr><td colspan="9" class="admin-empty">No payment requests yet.</td></tr>';
   html+='</tbody></table></div></div>';
@@ -2197,37 +2197,62 @@ function startAdminPaymentReviewClock(){
   if(window.__adsParkReviewClock)clearInterval(window.__adsParkReviewClock);
   function update(){
     document.querySelectorAll('.payment-review-count').forEach(function(el){
-      var left=Math.max(0,Number(el.getAttribute('data-review-after'))-Date.now());
-      if(left<=0){el.textContent='Ready';}
-      else{var m=Math.floor(left/60000),sec=Math.floor(left%60000/1000);el.textContent=(m<10?'0':'')+m+':'+(sec<10?'0':'')+sec;}
+      el.textContent='Ready';
     });
-    document.querySelectorAll('.payment-review-action').forEach(function(el){el.disabled=Date.now()<Number(el.getAttribute('data-review-after'));});
+    // Never disable approve/reject — admin can act immediately
+    document.querySelectorAll('.payment-review-action').forEach(function(el){el.disabled=false;});
   }
   update();window.__adsParkReviewClock=setInterval(update,1000);
 }
 function adminReviewDeposit(id,approve){
-  var db=DB.reload(),r=(db.paymentRequests||[]).find(function(x){return x.id===id;});
+  var db=DB.load(),r=(db.paymentRequests||[]).find(function(x){return x.id===id;});
   if(!r||r.status!=='Pending'){alert('Request is not pending. Refresh the payment requests list.');return;}
-  if(r.reviewAfter&&Date.now()<Number(r.reviewAfter)){alert('The 10-minute waiting period has not finished yet.');adminNav('paymentRequests');return;}
   var note=approve?'':prompt('Reason for rejection:');
   if(!approve&&note===null)return;
-  if(!approve&&!note.trim()){alert('Please enter a rejection reason.');return;}
+  if(!approve&&!String(note||'').trim()){alert('Please enter a rejection reason.');return;}
   if(!confirm((approve?'Approve':'Reject')+' this payment request? Verify the transaction with the payment provider first.'))return;
   r.status=approve?'Approved':'Rejected';r.adminNote=note||'';r.reviewedAt=Date.now();
   if(approve){
     var u=(db.users||[]).find(function(x){return x.id===r.userId;});
     if(!u){alert('User record not found. Request was not changed.');return;}
-    u.balance=(u.balance||0)+Number(r.amount||0);u.isPaid=true;u.planType=r.planName||u.planType;u.activePlanId=r.planId||null;u.planActivatedAt=Date.now();
-    db.transactions=db.transactions||[];db.transactions.push({id:uid(),userId:u.id,type:'plan_payment',amount:Number(r.amount||0),note:'Verified plan payment '+r.transactionId,date:Date.now()});
-    db.notifications=db.notifications||[];db.notifications.push({id:uid(),userId:u.id,title:'Plan payment approved',message:'Your '+(r.planName||'plan')+' payment has been approved.',date:Date.now(),read:false});
+    // Unlock plan (do NOT credit fee amount into USD balance — fee is what user paid to admin)
+    u.isPaid=true;
+    u.planType=r.planName||u.planType||'paid';
+    u.activePlanId=r.planId||null;
+    u.planActivatedAt=Date.now();
+    u.videoUnlocked=true;
+    db.transactions=db.transactions||[];
+    db.transactions.push({id:uid(),userId:u.id,type:'plan_payment',amount:Number(r.amount||0),note:'Verified plan payment '+r.transactionId,date:Date.now()});
+    // User notification (goes to user panel)
+    u.notifications=u.notifications||[];
+    u.notifications.unshift({icon:'✅',title:'Plan payment approved',msg:'Your '+(r.planName||'plan')+' payment has been approved. Plan is now active.',time:new Date().toISOString(),read:false});
+    // Global log for admin
+    db.notifications=db.notifications||[];
+    db.notifications.push({id:uid(),userId:u.id,title:'Plan payment approved',message:'Your '+(r.planName||'plan')+' payment has been approved.',date:Date.now(),read:false});
   }else{
     var ru=(db.users||[]).find(function(x){return x.id===r.userId;});
-    if(ru){db.notifications=db.notifications||[];db.notifications.push({id:uid(),userId:ru.id,title:'Plan payment rejected',message:'Your payment was rejected. Reason: '+note,date:Date.now(),read:false});}
+    if(ru){
+      ru.notifications=ru.notifications||[];
+      ru.notifications.unshift({icon:'❌',title:'Plan payment rejected',msg:'Your payment was rejected. Reason: '+note,time:new Date().toISOString(),read:false});
+      db.notifications=db.notifications||[];
+      db.notifications.push({id:uid(),userId:ru.id,title:'Plan payment rejected',message:'Your payment was rejected. Reason: '+note,date:Date.now(),read:false});
+    }
   }
-  DB._cache=db;DB.save();
-  var verify=DB.reload(),saved=(verify.paymentRequests||[]).find(function(x){return x.id===id;});
-  if(!saved||saved.status!==r.status){alert('Could not save this review. Browser storage may be full or disabled.');return;}
-  adminLog('deposit_'+r.status.toLowerCase(),r.id);adminNav('paymentRequests');
+  DB._cache=db;
+  DB.save();
+  // Local verify only (avoid race with async KV push)
+  try{
+    var raw=localStorage.getItem(DB_KEY);
+    var verify=raw?JSON.parse(raw):null;
+    var saved=verify&&(verify.paymentRequests||[]).find(function(x){return x.id===id;});
+    if(!saved||saved.status!==r.status){
+      console.warn('local verify mismatch, forcing local write');
+      localStorage.setItem(DB_KEY,JSON.stringify(db));
+    }
+  }catch(e){}
+  adminLog('deposit_'+r.status.toLowerCase(),r.id);
+  adminNav('paymentRequests');
+  alert(approve?'✅ Payment approved. User plan is now active.':'❌ Payment rejected.');
 }
 
 function adminCoupons(){var db=DB.load(),cs=db.coupons||[];return '<div class="admin-head"><div><h1>Coupon Codes</h1><p>Create discount coupons for plan purchases</p></div></div><div class="admin-card"><div class="admin-row"><div class="admin-form"><label>Coupon code</label><input id="cpCode" class="admin-input" placeholder="SAVE20"></div><div class="admin-form"><label>Discount type</label><select id="cpType" class="admin-select"><option value="percent">Percentage</option><option value="fixed">Fixed PKR</option></select></div><div class="admin-form"><label>Discount value</label><input id="cpValue" class="admin-input" type="number" min="1"></div><div class="admin-form"><label>Max uses (0 = unlimited)</label><input id="cpUses" class="admin-input" type="number" value="0"></div></div><button class="admin-btn ok" onclick="adminSaveCoupon()">Create Coupon</button></div><div class="admin-card"><table class="admin-table"><thead><tr><th>Code</th><th>Discount</th><th>Used</th><th>Status</th><th>Action</th></tr></thead><tbody>'+cs.map(function(c){return '<tr><td>'+esc(c.code)+'</td><td>'+esc(c.value)+(c.type==='percent'?'%':' PKR')+'</td><td>'+(c.usedCount||0)+' / '+(c.maxUses||'∞')+'</td><td>'+(c.active?'Active':'Disabled')+'</td><td><button class="admin-btn warn" onclick="adminToggleCoupon(\''+c.id+'\')">Toggle</button> <button class="admin-btn danger" onclick="adminDeleteCoupon(\''+c.id+'\')">Delete</button></td></tr>';}).join('')+'</tbody></table></div>';}
