@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Ads Park — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+/* ── Vercel KV se data load (page boot se pehle) ── */
+(function () {
+  if (location.protocol === 'file:') return;
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/db', false);
+    xhr.send(null);
+    if (xhr.status === 200 && xhr.responseText) {
+      var serverDb = JSON.parse(xhr.responseText);
+      if (serverDb && Array.isArray(serverDb.users) && serverDb.users.length > 0) {
+        localStorage.setItem('adsPark_db_v2', JSON.stringify(serverDb));
+      }
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+:root{
+  --c1:#000000;--c2:#333333;--c3:#111111;--c4:#ff6b6b;
+  --bg:#ffffff;--bg2:#f6f6f6;--bg3:#ededed;
+  --txt:#000000;--txt2:#444444;--txt3:#777777;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--txt);overflow-x:hidden;min-height:100vh;padding-bottom:90px}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 55% 45% at 8% 12%,rgba(0,0,0,.1) 0%,transparent 65%),radial-gradient(ellipse 45% 55% at 92% 88%,rgba(0,0,0,.07) 0%,transparent 60%),radial-gradient(ellipse 35% 40% at 50% 50%,rgba(0,0,0,.03) 0%,transparent 70%)}
+body::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(0,0,0,.04) 1px,transparent 1px);background-size:28px 28px;animation:gridDrift 24s linear infinite}
+@keyframes gridDrift{0%{background-position:0 0}100%{background-position:28px 28px}}
+.screen{display:none;position:relative;z-index:1}
+.screen.active{display:block}
+#landing.active,#admin.active{display:flex}
+#landing{min-height:100vh;align-items:center;justify-content:center;padding:24px}
+.landing-box{width:100%;max-width:400px;background:rgba(255,255,255,.85);backdrop-filter:blur(30px);border:1px solid rgba(0,0,0,.1);border-radius:26px;padding:34px 26px;box-shadow:0 20px 60px rgba(0,0,0,.12)}
+.landing-logo{width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,var(--c1),var(--c2));display:flex;align-items:center;justify-content:center;font-family:Outfit,sans-serif;font-weight:900;color:#fff;font-size:26px;margin:0 auto 14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.landing-title{font-family:Outfit,sans-serif;font-weight:900;font-size:26px;text-align:center;margin-bottom:4px}
+.landing-sub{text-align:center;color:var(--txt3);font-size:12px;margin-bottom:24px}
+.landing-tabs{display:flex;background:rgba(0,0,0,.05);border-radius:12px;padding:4px;margin-bottom:18px}
+.landing-tab{flex:1;padding:10px;border:none;background:transparent;border-radius:9px;font-family:Outfit,sans-serif;font-weight:700;font-size:13px;cursor:pointer;color:var(--txt3);transition:all .2s}
+.landing-tab.active{background:#fff;color:#000;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.landing-form{display:flex;flex-direction:column;gap:12px}
+.landing-form .inp{width:100%;background:rgba(0,0,0,.05);border:1px solid rgba(0,0,0,.14);border-radius:13px;padding:13px 15px;font-size:15px;outline:none;font-family:'Plus Jakarta Sans',sans-serif}
+.landing-form .inp:focus{border-color:rgba(0,0,0,.48);box-shadow:0 0 0 3px rgba(0,0,0,.1)}
+.landing-err{padding:10px 12px;border-radius:10px;font-size:12px;font-weight:600;text-align:center;display:none}
+.landing-err.show{display:block}
+.landing-err.err{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:#dc2626}
+.landing-err.ok{background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);color:#059669}
+.landing-admin-link{margin-top:18px;text-align:center;font-size:12px;color:var(--txt3)}
+.landing-admin-link a{color:#000;font-weight:700;text-decoration:none;cursor:pointer}
+.wrap{max-width:520px;margin:0 auto;padding:0 16px;position:relative;z-index:1}
+.hdr{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);backdrop-filter:blur(32px);border-bottom:1px solid rgba(0,0,0,.12);box-shadow:0 4px 18px rgba(0,0,0,.05)}
+.hdr-inner{max-width:520px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+.hdr-logo{display:flex;align-items:center;gap:8px}
+.logo-sq{width:32px;height:32px;border-radius:10px;background:#f2f2f2;color:#000;border:1px solid rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;font-family:Outfit,sans-serif;font-weight:900;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,.08);flex-shrink:0}
+.logo-text{font-family:Outfit,sans-serif;font-weight:900;font-size:16px;color:#111;letter-spacing:-.01em}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.bal-chip{background:#f5f5f5;border:1px solid rgba(0,0,0,.14);border-radius:10px;padding:6px 12px}
+.bal-lbl{font-size:8px;color:var(--txt3);text-transform:uppercase;font-weight:700;letter-spacing:.1em;display:block;line-height:1}
+.bal-val{font-family:Outfit,sans-serif;font-weight:900;font-size:14px;color:#111;line-height:1.2}
+.icon-btn{width:34px;height:34px;border-radius:10px;background:rgba(0,0,0,.06);border:1px solid rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;cursor:pointer;color:rgba(0,0,0,.5);transition:all .2s;position:relative;flex-shrink:0}
+.icon-btn:hover{background:rgba(0,0,0,.12);color:#000}
+.icon-btn svg{width:16px;height:16px;stroke-width:2}
+.hdr-right button.icon-btn:last-child{background:#fff;border-color:rgba(0,0,0,.18);color:#000}
+.ticker-wrap{overflow:hidden;white-space:nowrap;background:rgba(0,0,0,.04);border-bottom:1px solid rgba(0,0,0,.08);padding:7px 0}
+.ticker-track{display:inline-block;animation:tick 36s linear infinite;font-size:12px;font-weight:600;color:var(--c1);letter-spacing:.02em}
+@keyframes tick{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.tab-pane{display:none}
+.tab-pane.active{display:block;animation:tabIn .38s cubic-bezier(.22,1,.36,1) both}
+@keyframes tabIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.sec-head{padding:20px 0 16px}
+.sec-title{font-family:Outfit,sans-serif;font-size:22px;font-weight:900;color:#000;margin-bottom:3px}
+.sec-sub{font-size:13px;color:var(--txt3)}
+.gc{background:rgba(0,0,0,.03);border:1px solid rgba(0,0,0,.1);border-radius:18px;position:relative;overflow:hidden}
+.gc::after{content:'';position:absolute;inset:0;border-radius:18px;background:linear-gradient(135deg,rgba(0,0,0,.03) 0%,transparent 55%);pointer-events:none;z-index:0}
+.gc-pad{padding:18px}
+.gc-pad-lg{padding:22px}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat-c{background:rgba(0,0,0,.04);border:1px solid rgba(0,0,0,.1);border-radius:16px;padding:14px 8px;text-align:center}
+.stat-num{font-family:Outfit,sans-serif;font-size:20px;font-weight:900;line-height:1;margin-bottom:4px}
+.stat-lbl{font-size:9px;color:var(--txt3);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.prog-wrap{margin-bottom:14px}
+.prog-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.prog-bar{height:6px;background:rgba(0,0,0,.05);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(to right,var(--c1),var(--c2),var(--c3));border-radius:99px;transition:width .7s cubic-bezier(.22,1,.36,1);box-shadow:0 0 8px rgba(0,0,0,.4)}
+.free-locked{display:none;text-align:center;padding:40px 24px}
+.cards-grid{display:flex;flex-direction:column;gap:14px}
+.vcard{border-radius:18px;overflow:hidden;border:1px solid rgba(0,0,0,.1);background:rgba(0,0,0,.85);animation:cardIn .45s cubic-bezier(.22,1,.36,1) both;position:relative}
+@keyframes cardIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.play-btn{width:50px;height:50px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,var(--c1),var(--c2));border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 20px rgba(0,0,0,.45);transition:transform .25s;position:relative}
+.play-btn::before{content:'';position:absolute;inset:-5px;border-radius:50%;border:1.5px solid rgba(0,0,0,.3);animation:pring 2.2s ease-out infinite}
+@keyframes pring{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.6);opacity:0}}
+.play-btn:hover{transform:scale(1.08)}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;font-family:Outfit,sans-serif}
+.badge-earn{background:rgba(0,0,0,.1);color:var(--c2);border:1px solid rgba(0,0,0,.18)}
+.video-lock-card{padding:18px;border-radius:20px;background:rgba(255,255,255,.95);border:1px solid rgba(0,0,0,.22)}
+.video-lock-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.23);color:#dc2626;font-size:11px;font-weight:800;font-family:Outfit,sans-serif;letter-spacing:.04em;margin-bottom:12px}
+.video-lock-tip{font-size:12px;line-height:1.7;color:#555;border:1px solid rgba(0,0,0,.12);background:rgba(0,0,0,.06);padding:10px 12px;border-radius:12px;text-align:center}
+.btn{width:100%;padding:14px;border-radius:13px;font-family:Outfit,sans-serif;font-weight:800;font-size:14px;border:none;cursor:pointer;transition:all .26s cubic-bezier(.34,1.56,.64,1);letter-spacing:.03em;-webkit-tap-highlight-color:transparent}
+.btn-primary{background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;box-shadow:0 5px 20px rgba(0,0,0,.38)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 9px 28px rgba(0,0,0,.52)}
+.btn-purple{background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;box-shadow:0 5px 20px rgba(0,0,0,.38)}
+.btn-purple:hover{transform:translateY(-2px)}
+.btn-green{background:linear-gradient(135deg,#06d6a0,#04b885);color:#fff;box-shadow:0 5px 18px rgba(6,214,160,.3)}
+.btn-ghost{background:rgba(0,0,0,.04);border:1px solid rgba(0,0,0,.09);color:rgba(0,0,0,.45)}
+.btn-ghost:hover{background:rgba(0,0,0,.07);color:rgba(0,0,0,.7)}
+.btn-danger{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.2);color:#dc2626}
+.btn-amber{background:linear-gradient(135deg,var(--c3),#f59e0b);color:#fff}
+.btn-sm{padding:10px 20px;width:auto}
+.plan-card{background:rgba(0,0,0,.03);border:1px solid rgba(0,0,0,.1);border-radius:18px;padding:18px;margin-bottom:12px;transition:all .28s;position:relative;overflow:hidden}
+.plan-card:last-child{margin-bottom:0}
+.plan-card.plan-vip{border-color:rgba(0,0,0,.3);background:rgba(0,0,0,.04)}
+.plan-card:hover{border-color:rgba(0,0,0,.3);transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.1)}
+.step-card{background:rgba(0,0,0,.03);border:1px solid rgba(0,0,0,.1);border-radius:16px;padding:16px;cursor:pointer;transition:all .25s;display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.step-card:hover{background:rgba(0,0,0,.07);border-color:rgba(0,0,0,.28);transform:translateY(-2px)}
+.step-icon{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,rgba(0,0,0,.18),rgba(0,0,0,.07));display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid rgba(0,0,0,.16)}
+.step-icon svg{width:20px;height:20px;stroke-width:2;color:var(--c1)}
+.step-info{flex:1}
+.step-title{font-family:Outfit,sans-serif;font-weight:700;color:#000;font-size:14px;margin-bottom:2px}
+.step-desc{font-size:12px;color:var(--txt3)}
+.ws{display:none}
+.ws.on{display:block;animation:tabIn .32s cubic-bezier(.22,1,.36,1)}
+.amt-big{font-family:Outfit,sans-serif;font-size:36px;font-weight:900;background:linear-gradient(135deg,var(--c1),var(--c2),var(--c3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1}
+.inp{width:100%;background:rgba(0,0,0,.05);border:1px solid rgba(0,0,0,.14);border-radius:13px;padding:13px 15px;color:var(--txt);font-size:15px;outline:none;transition:all .2s;font-family:'Plus Jakarta Sans',sans-serif;-webkit-appearance:none}
+.inp:focus{border-color:rgba(0,0,0,.48);box-shadow:0 0 0 3px rgba(0,0,0,.1);background:rgba(0,0,0,.07)}
+.inp-sel{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='rgba(0,0,0,0.5)'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:16px;cursor:pointer;padding-right:40px}
+.lbl{font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.1em;font-weight:700;display:block;margin-bottom:8px}
+.avatar{width:72px;height:72px;border-radius:22px;background:linear-gradient(135deg,var(--c1),var(--c2));display:flex;align-items:center;justify-content:center;font-family:Outfit,sans-serif;font-size:28px;font-weight:900;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4),0 0 0 3px rgba(0,0,0,.14);flex-shrink:0}
+.prof-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.07)}
+.prof-row:last-child{border-bottom:none;padding-bottom:0}
+.prof-key{font-size:13px;color:var(--txt3)}
+.prof-val{font-size:13px;font-weight:700;color:#000}
+.stat2-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(12px);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.modal-bg.open{display:flex;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-sheet{background:linear-gradient(180deg,#ededed 0%,#f6f6f6 100%);border:1px solid rgba(0,0,0,.14);border-radius:26px 26px 0 0;padding:24px 18px 48px;width:100%;max-width:500px;animation:sheetUp .4s cubic-bezier(.34,1.2,.64,1);max-height:90vh;overflow-y:auto}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sheet-handle{width:36px;height:4px;background:rgba(0,0,0,.14);border-radius:99px;margin:0 auto 20px}
+.modal-title{font-family:Outfit,sans-serif;font-weight:900;color:#000;font-size:16px;margin-bottom:4px}
+.modal-sub{font-size:12px;color:var(--txt3);margin-bottom:18px}
+.notif-panel{position:fixed;top:0;right:0;width:min(340px,100vw);height:100vh;z-index:300;background:rgba(255,255,255,.98);backdrop-filter:blur(32px);border-left:1px solid rgba(0,0,0,.1);transform:translateX(100%);transition:transform .38s cubic-bezier(.34,1.2,.64,1);display:flex;flex-direction:column}
+.notif-panel.open{transform:translateX(0)}
+.notif-overlay{position:fixed;inset:0;z-index:299;background:rgba(0,0,0,.52);display:none}
+.notif-overlay.open{display:block}
+.notif-dot{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:#ff6b6b;border:2px solid var(--bg);animation:bpulse 1.8s ease infinite}
+.notif-dot.hidden{display:none}
+@keyframes bpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+.notif-hdr{display:flex;align-items:center;justify-content:space-between;padding:20px 18px 14px;border-bottom:1px solid rgba(0,0,0,.07)}
+.liquid-dock{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:2px;padding:5px 7px;border-radius:26px;background:rgba(0,0,0,.9);backdrop-filter:blur(40px) saturate(220%);border:1px solid rgba(0,0,0,.18);box-shadow:0 8px 32px rgba(0,0,0,.6);max-width:calc(100vw - 16px);overflow-x:auto}
+.dock-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 12px;border-radius:18px;cursor:pointer;border:none;background:transparent;color:rgba(255,255,255,.5);font-family:Outfit,sans-serif;font-size:9px;font-weight:700;letter-spacing:.05em;transition:all .28s;white-space:nowrap}
+.dock-btn svg{width:20px;height:20px;stroke-width:2;transition:all .28s}
+.dock-btn.active{color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 4px 18px rgba(0,0,0,.42)}
+.dock-btn.active svg{transform:scale(1.12)}
+.dock-btn:hover:not(.active){color:rgba(255,255,255,.85);transform:scale(1.05)}
+.spacer{height:14px}
+.txt-label{font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:10px}
+.txt-muted{color:var(--txt3);font-size:13px}
+.text-center{text-align:center}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:3px}
+/* LIVE WITHDRAWALS */
+.live-badge{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:800;color:#06d6a0;letter-spacing:.06em}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#06d6a0;animation:livePulse 1.4s ease infinite}
+@keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.4)}}
+.lw-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(0,0,0,.06);animation:lwIn .4s ease both}
+.lw-row:last-child{border-bottom:none}
+@keyframes lwIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.lw-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#000,#333);color:#fff;display:flex;align-items:center;justify-content:center;font-family:Outfit,sans-serif;font-weight:900;font-size:14px;flex-shrink:0}
+.lw-name{font-weight:700;font-size:13px;color:#000}
+.lw-time{font-size:10px;color:#999;margin-top:1px}
+.lw-amt{font-family:Outfit,sans-serif;font-weight:900;color:#06d6a0;font-size:16px}
+/* ADMIN */
+#admin{padding:0;min-height:100vh;background:#0a0a0a;color:#fff}
+.admin-layout{display:flex;min-height:100vh;width:100%}
+.admin-sidebar{width:220px;background:#111;border-right:1px solid rgba(255,255,255,.08);padding:20px 12px;flex-shrink:0;display:flex;flex-direction:column;overflow-y:auto}
+.admin-brand{font-family:Outfit,sans-serif;font-weight:900;font-size:16px;color:#fff;padding:0 8px 18px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:14px}
+.admin-brand span{display:block;font-size:10px;color:#666;font-weight:600;margin-top:2px}
+.admin-nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.admin-nav button{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:none;background:transparent;color:#999;font-family:Outfit,sans-serif;font-weight:600;font-size:13px;cursor:pointer;text-align:left;transition:all .2s}
+.admin-nav button:hover{background:rgba(255,255,255,.05);color:#fff}
+.admin-nav button.active{background:linear-gradient(135deg,#fff,#ddd);color:#000}
+.admin-main{flex:1;padding:24px;overflow-x:auto;min-width:0}
+.admin-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+.admin-head h1{font-family:Outfit,sans-serif;font-weight:900;font-size:22px;color:#fff}
+.admin-card{background:#151515;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:18px;margin-bottom:14px}
+.admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.admin-stat{background:#151515;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:16px}
+.admin-stat .lbl{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:6px}
+.admin-stat .num{font-family:Outfit,sans-serif;font-weight:900;font-size:24px;color:#fff}
+.admin-stat .num.green{color:#10b981}.admin-stat .num.amber{color:#f59e0b}.admin-stat .num.red{color:#ef4444}
+.admin-table{width:100%;border-collapse:collapse;font-size:12px}
+.admin-table th{text-align:left;padding:10px 8px;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid rgba(255,255,255,.08);font-weight:700}
+.admin-table td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.05);color:#ccc}
+.admin-table tr:hover td{background:rgba(255,255,255,.02)}
+.admin-table .mono{font-family:monospace;font-size:11px}
+.admin-btn{padding:6px 12px;border-radius:8px;border:none;font-family:Outfit,sans-serif;font-weight:700;font-size:11px;cursor:pointer;transition:all .2s;white-space:nowrap;margin-right:4px}
+.admin-btn.ok{background:#10b981;color:#000}.admin-btn.ok:hover{background:#0ea371}
+.admin-btn.warn{background:#f59e0b;color:#000}.admin-btn.warn:hover{background:#d97706}
+.admin-btn.danger{background:#ef4444;color:#fff}.admin-btn.danger:hover{background:#dc2626}
+.admin-btn.ghost{background:rgba(255,255,255,.08);color:#fff}.admin-btn.ghost:hover{background:rgba(255,255,255,.15)}
+.admin-input,.admin-select{width:100%;background:#0f0f0f;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 12px;color:#fff;font-size:13px;outline:none;font-family:'Plus Jakarta Sans',sans-serif}
+.admin-input:focus{border-color:#fff}
+.admin-form{display:flex;flex-direction:column;gap:10px}
+.admin-form label{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.admin-tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700}
+.admin-tag.pending{background:rgba(245,158,11,.15);color:#f59e0b}
+.admin-tag.paid{background:rgba(16,185,129,.15);color:#10b981}
+.admin-tag.rejected{background:rgba(239,68,68,.15);color:#ef4444}
+.admin-empty{text-align:center;padding:40px;color:#666;font-size:13px}
+.admin-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:500;display:none;align-items:center;justify-content:center;padding:20px}
+.admin-overlay.open{display:flex}
+.admin-overlay-card{background:#151515;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:24px;width:100%;max-width:400px}
+@media (max-width:768px){
+  .admin-layout{flex-direction:column}
+  .admin-sidebar{width:100%;flex-direction:row;overflow-x:auto;padding:10px;border-right:none;border-bottom:1px solid rgba(255,255,255,.08)}
+  .admin-brand{display:none}
+  .admin-nav{flex-direction:row;gap:4px}
+  .admin-nav button{padding:8px 12px;font-size:11px;white-space:nowrap}
+  .admin-main{padding:14px}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════ LANDING ══════════ -->
+<div id="landing" class="screen active">
+  <div class="landing-box">
+    <div class="landing-logo">P</div>
+    <div class="landing-title">Ads Park</div>
+    <div class="landing-sub">Owned by Ab froce x</div>
+    <div class="landing-tabs">
+      <button class="landing-tab active" id="tabLoginBtn" onclick="showAuthTab('login')">Login</button>
+      <button class="landing-tab" id="tabRegisterBtn" onclick="showAuthTab('register')">Register</button>
+    </div>
+    <div id="loginForm" class="landing-form">
+      <input id="loginUser" class="inp" placeholder="Username" autocomplete="username">
+      <input id="loginPass" class="inp" type="password" placeholder="Password" autocomplete="current-password">
+      <button onclick="doLogin()" class="btn btn-primary">Login</button>
+      <div id="loginErr" class="landing-err"></div>
+    </div>
+    <div id="registerForm" class="landing-form" style="display:none">
+      <input id="regUser" class="inp" placeholder="Username" autocomplete="username">
+      <input id="regPass" class="inp" type="password" placeholder="Password (min 6 chars)" autocomplete="new-password">
+      <input id="regWa" class="inp" placeholder="WhatsApp number (e.g. 03001234567)">
+      <input id="regRef" class="inp" placeholder="Referral code (optional)">
+      <button onclick="doRegister()" class="btn btn-primary">Create Account</button>
+      <div id="regErr" class="landing-err"></div>
+    </div>
+    <div class="landing-admin-link"><a onclick="showAdminLogin()">Admin Panel →</a></div>
+  </div>
+</div>
+
+<!-- ══════════ APP ══════════ -->
+<div id="app" class="screen">
+  <header class="hdr">
+    <div class="hdr-inner">
+      <div class="hdr-logo"><div class="logo-sq">P</div><span class="logo-text">Ads Park</span></div>
+      <div class="hdr-right">
+        <div class="bal-chip"><span class="bal-lbl">Balance</span><span class="bal-val" id="balanceDisplay">$0.00</span></div>
+        <button class="icon-btn" onclick="openNotif()">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span id="notifDot" class="notif-dot hidden"></span>
+        </button>
+        <button class="icon-btn" onclick="logout()">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="ticker-wrap"><div class="ticker-track" id="tickerEl">🎉 Welcome to Ads Park! Watch videos and earn.</div></div>
+
+  <div class="wrap">
+    <!-- WORK TAB -->
+    <div id="tab-work" class="tab-pane active">
+      <div class="sec-head">
+        <div class="sec-title">Hello, <span id="userNameDisplay">—</span> 👋</div>
+        <div class="sec-sub" id="planSubtitle">Watch ads and earn rewards.</div>
+      </div>
+
+      <!-- 🎉 LIVE WITHDRAWALS CARD -->
+      <div class="gc gc-pad" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div class="txt-label" style="margin-bottom:0">🎉 Live Withdrawals</div>
+          <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+        </div>
+        <div style="font-size:11px;color:#888;margin-bottom:10px">Real-time payouts from Ads Park users</div>
+        <div id="liveWithdrawals">
+          <div style="text-align:center;padding:20px;color:#999;font-size:12px">Loading…</div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-c"><div class="stat-num" style="color:#000" id="sDone">0</div><div class="stat-lbl">Done</div></div>
+        <div class="stat-c"><div class="stat-num" id="sEarned" style="color:var(--c1)">$0</div><div class="stat-lbl">Earned</div></div>
+        <div class="stat-c"><div class="stat-num" id="sBonus" style="color:var(--c3)">$0</div><div class="stat-lbl">Bonus</div></div>
+      </div>
+      <div class="gc gc-pad prog-wrap">
+        <div class="prog-hdr">
+          <span class="txt-label" style="margin-bottom:0">Progress</span>
+          <span style="font-family:Outfit,sans-serif;font-size:11px;font-weight:900;color:var(--c1)" id="progTxt">0 / 0</span>
+        </div>
+        <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+      </div>
+      <div id="freeLocked" class="gc free-locked">
+        <div style="font-size:3.5rem;margin-bottom:14px">🔒</div>
+        <div style="font-family:Outfit,sans-serif;font-size:20px;font-weight:900;color:#000;margin-bottom:8px">Ads Locked</div>
+        <div class="txt-muted" style="margin-bottom:20px;font-size:13px">Activate your plan to start earning.</div>
+        <button onclick="switchTab('upgrade')" class="btn btn-primary" style="width:auto;padding:12px 32px;margin:0 auto;display:block">Upgrade Plan →</button>
+      </div>
+      <div id="cardsGrid" class="cards-grid"></div>
+    </div>
+
+    <!-- UPGRADE TAB -->
+    <div id="tab-upgrade" class="tab-pane">
+      <div class="sec-head"><div class="sec-title">Upgrade Plan</div><div class="sec-sub">Choose a plan and start earning daily.</div></div>
+      <div id="plansList"></div>
+      <div class="gc gc-pad">
+        <div class="txt-label">🔑 Enter Package Code</div>
+        <div class="txt-muted" style="font-size:12px;margin-bottom:12px">Already have a package code? Enter it below.</div>
+        <input type="text" id="pkgCodeInput" placeholder="Enter package code" class="inp" style="margin-bottom:12px">
+        <button onclick="activateCode()" class="btn btn-purple">Activate Code</button>
+        <div id="codeMsg" style="display:none;margin-top:10px;padding:10px;border-radius:10px;font-size:12px;text-align:center"></div>
+      </div>
+      <div class="spacer"></div>
+    </div>
+
+    <!-- WITHDRAW TAB -->
+    <div id="tab-withdraw" class="tab-pane">
+      <div class="sec-head"><div class="sec-title">Withdrawal</div><div class="sec-sub" id="wdSubtitle">Complete all tasks to unlock earnings.</div></div>
+      <div id="wdEarnCard" class="gc gc-pad text-center" style="margin-bottom:14px">
+        <div class="txt-label" style="text-align:center">Total Earnings</div>
+        <div class="amt-big" id="wdBal">$0.00</div>
+        <div class="txt-muted" style="font-size:12px;margin-top:8px">Minimum withdrawal: <strong style="color:#000" id="wdMinLabel">$131.00</strong></div>
+      </div>
+      <div id="wdFree" style="display:none" class="gc gc-pad-lg text-center">
+        <div style="font-size:3rem;margin-bottom:12px">🔒</div>
+        <div class="txt-muted" style="font-size:13px;margin-bottom:16px">Activate a plan to access withdrawals.</div>
+        <button onclick="switchTab('upgrade')" class="btn btn-purple btn-sm">Upgrade Plan →</button>
+      </div>
+      <div id="wdPaid">
+        <div class="ws on" id="ws0">
+          <div class="step-card" onclick="openAccModal()">
+            <div class="step-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 033 3z"/></svg></div>
+            <div class="step-info"><div class="step-title">Enter Withdraw Account</div><div class="step-desc">Add your payment account details</div></div>
+          </div>
+          <div class="step-card" onclick="goToAmount()">
+            <div class="step-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <div class="step-info"><div class="step-title">Claim Withdrawal</div><div class="step-desc" id="wdMinDesc">Minimum $131.00 required</div></div>
+          </div>
+          <div class="step-card" style="cursor:default">
+            <div class="step-icon"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <div class="step-info"><div class="step-title">Account Status</div><div class="step-desc" id="accPreview">No account saved yet</div></div>
+          </div>
+        </div>
+        <div class="ws" id="ws1">
+          <div class="gc gc-pad" style="margin-bottom:12px">
+            <div class="txt-label">Confirm Withdrawal</div>
+            <div class="gc gc-pad text-center" style="margin-bottom:14px">
+              <div class="txt-label" style="text-align:center">Your Balance</div>
+              <div style="font-family:Outfit,sans-serif;font-size:34px;font-weight:900;color:var(--c1)" id="ws1Bal">$0.00</div>
+              <div class="txt-muted" style="font-size:12px;margin-top:6px">This full amount will be withdrawn</div>
+            </div>
+            <button class="btn btn-purple" style="margin-bottom:10px" onclick="submitWithdraw()">Confirm &amp; Withdraw</button>
+            <button class="btn btn-ghost" onclick="showWs('ws0')">← Back</button>
+          </div>
+        </div>
+        <div class="ws" id="ws2"><div id="ws2Content"></div></div>
+      </div>
+    </div>
+
+    <!-- SUPPORT -->
+    <div id="tab-support" class="tab-pane">
+      <div class="sec-head"><div class="sec-title">Complaints & Support</div><div class="sec-sub">Send a complaint and receive an admin reply.</div></div>
+      <div class="gc gc-pad" style="margin-bottom:14px">
+        <div class="txt-label">New complaint</div>
+        <input id="complaintSubject" class="inp" placeholder="Subject" style="margin:8px 0">
+        <textarea id="complaintMessage" class="inp" rows="4" placeholder="Describe your issue"></textarea>
+        <button class="btn btn-purple" style="margin-top:10px" onclick="submitComplaint()">Submit Complaint</button>
+      </div>
+      <div id="myComplaints"></div>
+    </div>
+
+    <!-- PROFILE -->
+    <div id="tab-profile" class="tab-pane">
+      <div class="sec-head"><div class="sec-title">My Profile</div></div>
+      <div class="gc gc-pad" style="display:flex;align-items:center;gap:16px;margin-bottom:12px">
+        <div class="avatar" id="pAvatar">?</div>
+        <div><div style="font-family:Outfit,sans-serif;font-size:20px;font-weight:900;color:#000;margin-bottom:6px" id="pName">—</div><div id="pBadge"></div></div>
+      </div>
+      <div class="gc gc-pad" style="margin-bottom:12px">
+        <div class="txt-label">Account Details</div>
+        <div class="prof-row"><span class="prof-key">Username</span><span class="prof-val" id="pUser">—</span></div>
+        <div class="prof-row"><span class="prof-key">WhatsApp</span><span class="prof-val" id="pWa">—</span></div>
+        <div class="prof-row"><span class="prof-key">Plan</span><span class="prof-val" id="pPlan">—</span></div>
+        <div class="prof-row"><span class="prof-key">Referral Code</span><span class="prof-val" id="pRefCode">—</span></div>
+        <div class="prof-row"><span class="prof-key">Joined</span><span class="prof-val" id="pJoined">—</span></div>
+        <div class="prof-row"><span class="prof-key">Expires</span><span class="prof-val" style="color:var(--c3)" id="pExpiry">—</span></div>
+      </div>
+      <div class="stat2-grid">
+        <div class="stat-c text-center"><div style="font-family:Outfit,sans-serif;font-size:22px;font-weight:900;color:var(--c1)" id="pEarned">$0</div><div class="stat-lbl">Total Earned</div></div>
+        <div class="stat-c text-center"><div style="font-family:Outfit,sans-serif;font-size:22px;font-weight:900;color:var(--c2)" id="pAds">0</div><div class="stat-lbl">Ads Watched</div></div>
+      </div>
+      <button onclick="logout()" class="btn btn-danger" style="margin-top:12px">Sign Out</button>
+      <div class="spacer"></div>
+    </div>
+  </div>
+
+  <nav class="liquid-dock">
+    <button class="dock-btn active" id="dockWork" onclick="switchTab('work')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Work</button>
+    <button class="dock-btn" id="dockUpgrade" onclick="switchTab('upgrade')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>Upgrade</button>
+    <button class="dock-btn" id="dockWithdraw" onclick="switchTab('withdraw')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 033 3z"/></svg>Withdraw</button>
+    <button class="dock-btn" id="dockSupport" onclick="switchTab('support')">💬</button>
+    <button class="dock-btn" id="dockProfile" onclick="switchTab('profile')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>Profile</button>
+  </nav>
+
+  <div id="notifOverlay" class="notif-overlay" onclick="closeNotif()"></div>
+  <div id="notifPanel" class="notif-panel">
+    <div class="notif-hdr">
+      <div><div style="font-family:Outfit,sans-serif;font-weight:900;color:#000;font-size:15px">Notifications</div><div style="font-size:10px;color:var(--txt3);margin-top:2px">Your latest updates</div></div>
+      <button class="icon-btn" onclick="closeNotif()"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <div id="notifList" style="flex:1;overflow-y:auto;padding:8px 0"></div>
+  </div>
+
+  <!-- ACCOUNT MODAL -->
+  <div id="accModal" class="modal-bg" onclick="modalOuter(event)">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-title">Withdraw Account Details</div>
+      <div style="display:flex;flex-direction:column;gap:13px;margin-top:16px">
+        <div><label class="lbl">Account Name</label><input id="mName" type="text" placeholder="Full Name" class="inp"></div>
+        <div><label class="lbl">Account Number / IBAN</label><input id="mNumber" type="text" placeholder="Account Number or IBAN" class="inp"></div>
+        <div><label class="lbl">Account Type</label>
+          <select id="mType" class="inp inp-sel" onchange="typeChange()">
+            <option value="">Select Account Type</option>
+            <option value="easypaisa">EasyPaisa</option>
+            <option value="jazzcash">JazzCash</option>
+            <option value="bank">Bank Account</option>
+          </select>
+        </div>
+        <div id="bankWrap" style="display:none"><label class="lbl">Select Bank</label>
+          <select id="mBank" class="inp inp-sel">
+            <option value="">Select Your Bank</option>
+            <option>Meezan Bank</option><option>HBL</option><option>UBL</option><option>MCB Bank</option><option>Allied Bank</option><option>Bank Alfalah</option><option>Faysal Bank</option><option>JS Bank</option><option>Askari Bank</option><option>Bank Al-Habib</option><option>National Bank of Pakistan</option>
+          </select>
+        </div>
+        <button class="btn btn-purple" onclick="saveAcc()">Save Account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUY MODAL -->
+  <div id="buyModal" class="modal-bg" onclick="buyModalOuter(event)">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-title" id="buyPlanTitle">Plan Payment</div>
+      <div class="modal-sub" id="buyPlanDesc">—</div>
+      <div class="gc gc-pad" style="margin-bottom:12px">
+        <div class="txt-label">🏦 Send Payment To</div>
+        <div id="buyAccList" style="margin-bottom:10px"></div>
+        <div style="background:rgba(0,0,0,.08);border:1px solid rgba(0,0,0,.18);border-radius:12px;padding:12px;text-align:center;margin-bottom:12px">
+          <div style="color:var(--c2);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Amount to Send</div>
+          <div id="buyAmtVal" style="font-family:Outfit,sans-serif;font-weight:900;color:#000;font-size:26px">—</div>
+        </div>
+        <div style="background:rgba(0,0,0,.04);border-radius:12px;padding:12px;margin-bottom:12px;text-align:center">
+          <div style="color:#555;font-size:13px;line-height:1.7;margin-bottom:12px">Make payment &amp; send screenshot to <strong style="color:#000">Community Admin</strong></div>
+          <a id="communityBtn" href="#" target="_blank" class="btn btn-green" style="display:block;text-decoration:none">🌐 Community</a>
+        </div>
+        <div class="txt-label">Submit Payment Proof</div>
+        <label class="txt-muted" style="display:block;margin:8px 0 5px;font-size:11px">Payment method</label>
+        <select id="buyPaymentMethod" class="inp" style="margin-bottom:9px"></select>
+        <label class="txt-muted" style="display:block;margin:8px 0 5px;font-size:11px">Coupon code (optional)</label>
+        <input id="buyCoupon" class="inp" placeholder="Enter coupon code" style="margin-bottom:9px">
+        <button type="button" class="btn btn-ghost" onclick="applyBuyCoupon()" style="margin-bottom:9px">Apply Coupon</button>
+        <div id="couponFeedback" style="font-size:11px;margin-bottom:8px"></div>
+        <label class="txt-muted" style="display:block;margin:8px 0 5px;font-size:11px">Transaction ID</label>
+        <input id="buyTransactionId" class="inp" placeholder="Enter transaction/reference ID" style="margin-bottom:9px">
+        <label class="txt-muted" style="display:block;margin:8px 0 5px;font-size:11px">Payment receipt screenshot</label>
+        <input id="buyReceipt" class="inp" type="file" accept="image/png,image/jpeg,image/webp" style="margin-bottom:9px">
+        <button type="button" class="btn btn-green" onclick="submitPlanPayment()">Submit Payment for Review</button>
+        <div id="buyPaymentStatus" style="font-size:12px;margin-top:10px"></div>
+      </div>
+      <div class="gc gc-pad" style="margin-bottom:12px">
+        <div class="txt-label">🔑 Enter Package Code</div>
+        <input type="text" id="modalCodeInput" placeholder="Enter package code here" class="inp" style="margin-bottom:10px">
+        <button onclick="activateCodeFromModal()" class="btn btn-purple">Activate</button>
+        <div id="modalCodeMsg" style="display:none;margin-top:10px;padding:10px;border-radius:10px;font-size:12px;text-align:center"></div>
+      </div>
+      <button onclick="closeBuyModal()" class="btn btn-ghost">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ADMIN ══════════ -->
+<div id="admin" class="screen">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="admin-brand">Ads Park Admin<span>Ab froce x</span></div>
+      <nav class="admin-nav">
+        <button data-screen="dashboard" onclick="adminNav('dashboard')">📊 Dashboard</button>
+        <button data-screen="users" onclick="adminNav('users')">👥 Users</button>
+        <button data-screen="withdrawals" onclick="adminNav('withdrawals')">💸 Withdrawals</button>
+        <button data-screen="paymentRequests" onclick="adminNav('paymentRequests')">🧾 Payment Requests</button>
+        <button data-screen="paymentMethods" onclick="adminNav('paymentMethods')">💳 Payment Methods</button>
+        <button data-screen="coupons" onclick="adminNav('coupons')">🎟️ Coupons</button>
+        <button data-screen="plansManage" onclick="adminNav('plansManage')">📦 Plans</button>
+        <button data-screen="videos" onclick="adminNav('videos')">🎬 Videos</button>
+        <button data-screen="packages" onclick="adminNav('packages')">🔑 Packages</button>
+        <button data-screen="complaints" onclick="adminNav('complaints')">💬 Complaints</button>
+        <button data-screen="notifications" onclick="adminNav('notifications')">🔔 Notifications</button>
+        <button data-screen="settings" onclick="adminNav('settings')">⚙️ Settings</button>
+        <button data-screen="logs" onclick="adminNav('logs')">📝 Logs</button>
+        <button onclick="adminLogout()" style="margin-top:auto;color:#ef4444">🚪 Logout</button>
+      </nav>
+    </aside>
+    <main class="admin-main"><div id="adminContent"></div></main>
+  </div>
+</div>
+
+<!-- ADMIN LOGIN -->
+<div id="adminLoginModal" class="admin-overlay">
+  <div class="admin-overlay-card">
+    <div style="font-family:Outfit,sans-serif;font-weight:900;font-size:18px;color:#fff;margin-bottom:4px">Admin Login</div>
+    <div style="font-size:12px;color:#888;margin-bottom:18px">Enter your admin credentials</div>
+    <div class="admin-form">
+      <div><label>Username</label><input id="adminUserInp" class="admin-input" placeholder="admin" autocomplete="username"></div>
+      <div><label>Password</label><input id="adminPassInp" class="admin-input" type="password" placeholder="••••••"></div>
+      <div id="adminLoginErr" style="display:none;padding:8px;border-radius:8px;background:rgba(239,68,68,.15);color:#f87171;font-size:12px;text-align:center"></div>
+      <button onclick="doAdminLogin()" class="admin-btn ok" style="padding:10px;font-size:13px">Login</button>
+      <button onclick="closeAdminLogin()" class="admin-btn ghost" style="padding:10px;font-size:13px">← Back</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   ADS PARK — FULL ENGINE (with Vercel KV + Live Withdrawals)
+   ═══════════════════════════════════════════════════════════════ */
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uid(){return 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function hashPwd(p){var h=0x811c9dc5;for(var i=0;i<p.length;i++){h^=p.charCodeAt(i);h=(h*0x01000193)>>>0;}return h.toString(16);}
+function fmtDate(ts){try{return new Date(ts).toLocaleString('en-PK',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return '—';}}
+function money(n){return '$'+(Number(n)||0).toFixed(2);}
+function timeAgo(ts){
+  if(!ts)return 'just now';
+  var d=Date.now()-ts;
+  if(d<60000)return 'just now';
+  var m=Math.floor(d/60000);if(m<60)return m+'m ago';
+  var h=Math.floor(m/60);if(h<24)return h+'h ago';
+  return Math.floor(h/24)+'d ago';
+}
+
+/* ───── DB LAYER ───── */
+var DB_KEY='adsPark_db_v2';
+var SESSION_KEY='adsPark_session';
+var ADMIN_KEY='adsPark_admin_session';
+
+var DB={
+  _cache:null,
+  load:function(){
+    if(this._cache)return this._cache;
+    try{
+      var raw=localStorage.getItem(DB_KEY);
+      if(raw){this._cache=this.migrate(JSON.parse(raw));return this._cache;}
+    }catch(e){}
+    this._cache=this.seed();this.save();return this._cache;
+  },
+  save:function(){
+    if(!this._cache)return;
+    try{localStorage.setItem(DB_KEY,JSON.stringify(this._cache));}catch(e){}
+    window.dispatchEvent(new CustomEvent('adspark:db-updated',{detail:{source:'local'}}));
+    // → KV push (debounced)
+    clearTimeout(window.__adsParkSaveTimer);
+    window.__adsParkSaveTimer=setTimeout(function(){
+      if(location.protocol==='file:')return;
+      fetch('/api/db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(DB._cache)}).catch(function(){});
+    },400);
+  },
+  reload:function(){
+    if(location.protocol!=='file:'){
+      try{
+        var xhr=new XMLHttpRequest();xhr.open('GET','/api/db',false);xhr.send(null);
+        if(xhr.status===200&&xhr.responseText){
+          var s=JSON.parse(xhr.responseText);
+          if(s&&Array.isArray(s.users)){this._cache=this.migrate(s);try{localStorage.setItem(DB_KEY,JSON.stringify(this._cache));}catch(e){}return this._cache;}
+        }
+      }catch(e){}
+    }
+    this._cache=null;return this.load();
+  },
+  migrate:function(db){
+    var d=this.seed();
+    for(var k in d){if(db[k]===undefined)db[k]=d[k];}
+    if(!db.settings||typeof db.settings!=='object')db.settings={};
+    for(var k in d.settings){if(db.settings[k]===undefined)db.settings[k]=d.settings[k];}
+    return db;
+  },
+  seed:function(){
+    return{
+      users:[],videos:[
+        {id:'v1',ytId:'dQw4w9WgXcQ',title:'Welcome to Ads Park',desc:'Intro video.',visible:true,reward:2.00,createdAt:Date.now()},
+        {id:'v2',ytId:'jNQXAC9IVRw',title:'How to Earn',desc:'Step-by-step guide.',visible:true,reward:2.50,createdAt:Date.now()}
+      ],
+      withdrawals:[],transactions:[],
+      paymentMethods:[
+        {id:'pm_jazz',name:'JazzCash',holder:'',account:'',instructions:'Send payment and submit transaction ID.',active:true},
+        {id:'pm_easy',name:'Easypaisa',holder:'',account:'',instructions:'Send payment and submit transaction ID.',active:true},
+        {id:'pm_bank',name:'Bank Transfer',holder:'',account:'',instructions:'Send payment and submit transaction ID.',active:true}
+      ],
+      paymentRequests:[],coupons:[],complaints:[],banners:[],notifications:[],
+      packages:[
+        {code:'flower',planId:'p1',planName:'Plan 1',used:false,usedBy:null,usedAt:null,createdAt:Date.now()},
+        {code:'rose',planId:'p2',planName:'Plan 2',used:false,usedBy:null,usedAt:null,createdAt:Date.now()},
+        {code:'tulip',planId:'p3',planName:'Plan 3',used:false,usedBy:null,usedAt:null,createdAt:Date.now()}
+      ],
+      plans:[
+        {id:'p1',title:'Plan 1',fee:1500,daily:1000,videos:10,vip:false,active:true},
+        {id:'p2',title:'Plan 2',fee:2000,daily:1500,videos:20,vip:false,active:true},
+        {id:'p3',title:'Plan 3',fee:3000,daily:2000,videos:30,vip:true,active:true},
+        {id:'p4',title:'Plan 4',fee:5000,daily:4000,videos:40,vip:false,active:true},
+        {id:'p5',title:'Plan 5',fee:10000,daily:8000,videos:80,vip:true,active:true}
+      ],
+      logs:[],
+      settings:{
+        siteName:'Ads Park',ownerName:'Ab froce x',whatsapp:'+923000000000',
+        currency:'USD',pkrRate:290,minWithdrawal:131,maxWithdrawal:10000,
+        maintenance:false,websiteEnabled:true,loginEnabled:true,registrationEnabled:true,
+        dashboardEnabled:true,paymentsEnabled:true,depositsEnabled:true,withdrawalsEnabled:true,
+        plansEnabled:true,maintenanceMessage:'We are upgrading Ads Park.',
+        banner:'Welcome to Ads Park! Watch videos and earn.',
+        adminUser:'ownership129',adminPass:'admin@super',
+        communityUrl:'https://chat.whatsapp.com/GmNePnNVMiILl8vuQ5ymCu',
+        videoUnlockFee:6500,videoUnlockBonus:10000
+      }
+    };
+  }
+};
+
+/* ───── AUTH ───── */
+var Auth={
+  currentUser:function(){var id=localStorage.getItem(SESSION_KEY);if(!id)return null;return DB.load().users.find(function(u){return u.id===id;})||null;},
+  setSession:function(id){localStorage.setItem(SESSION_KEY,id);},
+  clearSession:function(){localStorage.removeItem(SESSION_KEY);},
+  login:function(u,p){
+    var db=DB.load();
+    var user=db.users.find(function(x){return x.username.toLowerCase()===u.toLowerCase();});
+    if(!user)return{ok:false,msg:'Username not found.'};
+    if(user.passwordHash!==hashPwd(p))return{ok:false,msg:'Incorrect password.'};
+    if(user.suspended)return{ok:false,msg:'Account suspended.'};
+    this.setSession(user.id);return{ok:true,user:user};
+  },
+  register:function(u,p,wa,ref){
+    u=(u||'').trim();p=p||'';
+    if(u.length<3)return{ok:false,msg:'Username must be 3+ chars.'};
+    if(p.length<6)return{ok:false,msg:'Password must be 6+ chars.'};
+    var db=DB.load();
+    if(db.users.some(function(x){return x.username.toLowerCase()===u.toLowerCase();}))return{ok:false,msg:'Username taken.'};
+    var refUser=null;
+    if(ref)refUser=db.users.find(function(x){return x.referralCode&&x.referralCode.toLowerCase()===ref.toLowerCase();});
+    var user={
+      id:uid(),username:u,passwordHash:hashPwd(p),wa:(wa||'').trim(),
+      joinedDate:new Date().toISOString(),isPaid:false,planType:'free',videoUnlocked:false,
+      balance:0,bonus:0,claimed:[],notifications:[],savedAccount:null,
+      wdState:{step:0,timerEnd:null,txnIds:{},amount:0},
+      referralCode:u.slice(0,4).toUpperCase()+Math.random().toString(36).slice(2,6).toUpperCase(),
+      referredBy:refUser?refUser.id:null,referrals:[],suspended:false,totalWithdrawn:0
+    };
+    db.users.push(user);
+    if(refUser){refUser.referrals=refUser.referrals||[];refUser.referrals.push(user.id);}
+    DB.save();this.setSession(user.id);return{ok:true,user:user};
+  },
+  logout:function(){this.clearSession();}
+};
+
+var ud=null;
+var TOTAL=0;
+
+function save(){if(!ud)return;var db=DB.load();var i=db.users.findIndex(function(u){return u.id===ud.id;});if(i>=0){db.users[i]=ud;DB.save();}}
+
+/* ───── TICKER (real withdrawals) ───── */
+function updateTicker(){
+  var el=document.getElementById('tickerEl');if(!el)return;
+  var db=DB.load();
+  var wds=(db.withdrawals||[]).filter(function(w){return w.status==='Paid';}).slice(0,20);
+  if(wds.length===0){
+    el.textContent='🎉 Welcome to Ads Park! Watch videos and earn.';
+    return;
+  }
+  var s=wds.map(function(w){return '<span style="margin:0 26px">🟢 <strong>'+esc(w.username)+'</strong> ne <strong style="color:#000">$'+(w.amount||0).toFixed(0)+'</strong> withdraw kiya ✅</span>';}).join('');
+  el.innerHTML=s+s;
+}
+
+/* ───── LIVE WITHDRAWALS ───── */
+function renderLiveWithdrawals(){
+  var c=document.getElementById('liveWithdrawals');if(!c)return;
+  var db=DB.load();
+  var wds=(db.withdrawals||[]).filter(function(w){return w.status==='Paid';})
+    .sort(function(a,b){return (b.paidAt||b.createdAt||0)-(a.paidAt||a.createdAt||0);}).slice(0,8);
+  if(wds.length===0){
+    c.innerHTML='<div style="text-align:center;padding:16px;color:#999;font-size:12px">No withdrawals yet. Be the first! 🎉</div>';
+    return;
+  }
+  c.innerHTML=wds.map(function(w){
+    return '<div class="lw-row">'+
+      '<div style="display:flex;align-items:center;gap:10px">'+
+        '<div class="lw-avatar">'+esc((w.username||'U')[0].toUpperCase())+'</div>'+
+        '<div><div class="lw-name">'+esc(w.username)+'</div>'+
+        '<div class="lw-time">'+timeAgo(w.paidAt||w.createdAt)+'</div></div>'+
+      '</div>'+
+      '<div class="lw-amt">$'+(w.amount||0).toFixed(2)+'</div>'+
+    '</div>';
+  }).join('');
+}
+
+function renderPlans(){
+  var c=document.getElementById('plansList');if(!c)return;
+  var plans=(DB.load().plans||[]).filter(function(p){return p.active!==false;});
+  c.innerHTML='';
+  plans.forEach(function(p){
+    var div=document.createElement('div');
+    div.className='plan-card'+(p.vip?' plan-vip':'');
+    div.innerHTML=
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:6px">'+
+        '<span style="font-family:Outfit,sans-serif;font-weight:900;color:#000;font-size:16px">'+esc(p.title)+(p.vip?' 👑':'')+'</span>'+
+        '<span style="font-family:Outfit,sans-serif;font-weight:900;color:#000;font-size:18px">'+p.fee.toLocaleString()+' PKR</span>'+
+      '</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">'+
+        '<div style="background:rgba(0,0,0,.07);border-radius:12px;padding:10px;text-align:center"><div style="color:#666;font-size:9px;text-transform:uppercase;font-weight:700">Daily</div><div style="color:#000;font-family:Outfit,sans-serif;font-weight:800;font-size:14px">'+p.daily.toLocaleString()+' PKR</div></div>'+
+        '<div style="background:rgba(0,0,0,.07);border-radius:12px;padding:10px;text-align:center"><div style="color:#666;font-size:9px;text-transform:uppercase;font-weight:700">Videos</div><div style="color:#333;font-family:Outfit,sans-serif;font-weight:800;font-size:14px">'+p.videos+'</div></div>'+
+      '</div>'+
+      '<button onclick="openBuyModal(\''+p.id+'\')" class="btn '+(p.vip?'btn-amber':'btn-purple')+'" style="padding:11px">'+(p.vip?'👑 ':'')+'Buy Now →</button>';
+    c.appendChild(div);
+  });
+}
+
+var currentBuyPlanId=null;
+function openBuyModal(planId){
+  var db=DB.load();
+  var p=db.plans.find(function(x){return x.id===planId;});if(!p)return;
+  currentBuyPlanId=planId;
+  document.getElementById('buyPlanTitle').textContent=p.title+' — '+p.fee.toLocaleString()+' PKR';
+  document.getElementById('buyPlanDesc').textContent='Daily: '+p.daily.toLocaleString()+' PKR | '+p.videos+' videos/day';
+  document.getElementById('buyAmtVal').textContent=p.fee.toLocaleString()+' PKR';
+  document.getElementById('communityBtn').href=db.settings.communityUrl||'#';
+  var accHtml=(db.paymentMethods||[]).filter(function(m){return m.active!==false;}).map(function(m){
+    return '<div style="background:rgba(0,0,0,.05);border-radius:10px;padding:10px;margin-bottom:8px"><div style="font-weight:700;color:#000;font-size:12px">'+esc(m.name)+'</div><div style="font-size:11px;color:#555">'+esc(m.account||'—')+'</div><div style="font-size:10px;color:#777;margin-top:2px">'+esc(m.instructions||'')+'</div></div>';
+  }).join('');
+  document.getElementById('buyAccList').innerHTML=accHtml||'<div style="color:#777;font-size:12px;padding:8px">No payment methods configured.</div>';
+  var ms=(db.paymentMethods||[]).filter(function(m){return m.active!==false;});
+  var sel=document.getElementById('buyPaymentMethod');
+  if(sel)sel.innerHTML=ms.map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>';}).join('');
+  ['buyCoupon','buyTransactionId','buyReceipt'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  document.getElementById('couponFeedback').textContent='';
+  document.getElementById('buyPaymentStatus').textContent='';
+  document.getElementById('modalCodeMsg').style.display='none';
+  document.getElementById('buyModal').classList.add('open');
+}
+function closeBuyModal(){document.getElementById('buyModal').classList.remove('open');}
+function buyModalOuter(e){if(e.target===document.getElementById('buyModal'))closeBuyModal();}
+
+function applyBuyCoupon(){
+  var db=DB.load(),code=(document.getElementById('buyCoupon').value||'').trim().toUpperCase();
+  var out=document.getElementById('couponFeedback');
+  var c=(db.coupons||[]).find(function(x){return x.code.toUpperCase()===code&&x.active!==false;});
+  if(!c){out.textContent='Invalid coupon.';out.style.color='#dc2626';return;}
+  var plan=db.plans.find(function(x){return x.id===currentBuyPlanId;});if(!plan)return;
+  var discount=c.type==='fixed'?Math.min(plan.fee,c.value):plan.fee*Math.min(c.value,100)/100;
+  window.__adsParkCoupon={id:c.id,code:c.code,discount:discount};
+  out.textContent='✅ Discount: '+discount.toFixed(0)+' PKR. Pay: '+(plan.fee-discount).toFixed(0)+' PKR';
+  out.style.color='#059669';
+}
+
+function submitPlanPayment(){
+  var db=DB.reload(),u=Auth.currentUser();
+  var plan=db.plans.find(function(x){return x.id===currentBuyPlanId;});
+  if(!u||!plan){alert('Sign in & select a plan.');return;}
+  var method=(db.paymentMethods||[]).find(function(x){return x.id===document.getElementById('buyPaymentMethod').value;});
+  var tx=(document.getElementById('buyTransactionId').value||'').trim();
+  var file=document.getElementById('buyReceipt').files[0];
+  if(!method){alert('Select payment method.');return;}
+  if(!tx){alert('Enter transaction ID.');return;}
+  if(!file){alert('Upload receipt.');return;}
+  if(file.size>8*1024*1024){alert('File too big (max 8MB).');return;}
+  if(db.paymentRequests.some(function(r){return String(r.transactionId||'').toLowerCase()===tx.toLowerCase();})){alert('Transaction ID already submitted.');return;}
+  var coupon=window.__adsParkCoupon,discount=coupon?coupon.discount:0,amount=Math.max(0,Number(plan.fee)-discount);
+  var reader=new FileReader();
+  reader.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var max=1000,scale=Math.min(1,max/Math.max(img.width,img.height));
+      var w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));
+      var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      var ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+      var receipt=cv.toDataURL('image/jpeg',0.7);
+      var latest=DB.reload();
+      var req={id:uid(),userId:u.id,username:u.username,planId:plan.id,planName:plan.title,method:method.name,amount:amount,originalAmount:Number(plan.fee),couponCode:coupon?coupon.code:'',discount:discount,transactionId:tx,receipt:receipt,status:'Pending',submittedAt:Date.now()};
+      latest.paymentRequests=latest.paymentRequests||[];latest.paymentRequests.push(req);
+      if(coupon){var c=(latest.coupons||[]).find(function(x){return x.id===coupon.id;});if(c)c.usedCount=(c.usedCount||0)+1;}
+      DB._cache=latest;DB.save();
+      adminLog('plan_payment_submitted',u.username+' / '+plan.title);
+      document.getElementById('buyPaymentStatus').innerHTML='✅ Request submitted! Waiting for admin verification.';
+      window.__adsParkCoupon=null;
+    };
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ───── PACKAGE ACTIVATION ───── */
+function activateCode(){_doActivate(document.getElementById('pkgCodeInput').value.trim().toLowerCase(),'codeMsg');}
+function activateCodeFromModal(){_doActivate(document.getElementById('modalCodeInput').value.trim().toLowerCase(),'modalCodeMsg');}
+function _doActivate(code,msgId){
+  var el=document.getElementById(msgId);if(!el)return;el.style.display='block';
+  var db=DB.load();
+  var pkg=db.packages.find(function(p){return p.code.toLowerCase()===code;});
+  if(!pkg){el.style.background='rgba(239,68,68,.1)';el.style.color='#f87171';el.textContent='❌ Invalid code.';return;}
+  if(pkg.used){el.style.background='rgba(239,68,68,.1)';el.style.color='#f87171';el.textContent='❌ Code already used.';return;}
+  if(ud.isPaid){el.style.background='rgba(0,0,0,.1)';el.style.color='#000';el.textContent='✅ Already activated.';return;}
+  pkg.used=true;pkg.usedBy=ud.id;pkg.usedAt=Date.now();
+  ud.isPaid=true;ud.planType=pkg.planName;
+  save();DB.save();
+  el.style.background='rgba(0,0,0,.1)';el.style.color='#000';el.textContent='✅ Activated! Redirecting…';
+  addNotif('🎉','Plan Activated','Account activated with '+pkg.planName);
+  setTimeout(function(){closeBuyModal();switchTab('work');init();},1500);
+}
+
+/* ───── TABS ───── */
+var TABS=['work','upgrade','withdraw','support','profile'];
+function switchTab(name){
+  var s=DB.load().settings||{};
+  if(name==='upgrade'&&s.plansEnabled===false)return alert('Plans disabled.');
+  if(name==='withdraw'&&s.withdrawalsEnabled===false)return alert('Withdrawals disabled.');
+  if(name==='work'&&s.dashboardEnabled===false)return alert('Dashboard disabled.');
+  TABS.forEach(function(t){
+    var el=document.getElementById('tab-'+t);if(el)el.classList.remove('active');
+    var b=document.getElementById('dock'+t[0].toUpperCase()+t.slice(1));if(b)b.classList.remove('active');
+  });
+  var tEl=document.getElementById('tab-'+name);if(tEl)tEl.classList.add('active');
+  var bEl=document.getElementById('dock'+name[0].toUpperCase()+name.slice(1));if(bEl)bEl.classList.add('active');
+  if(name==='profile')renderProfile();
+  if(name==='support')renderMyComplaints();
+  if(name==='withdraw'){renderWithdraw();resumeWithdrawState();}
+  if(name==='upgrade')renderPlans();
+  if(name==='work'){renderWorkView();renderLiveWithdrawals();}
+}
+
+/* ───── NOTIFICATIONS ───── */
+function addNotif(icon,title,msg){
+  if(!ud)return;ud.notifications=ud.notifications||[];
+  ud.notifications.unshift({icon:icon,title:title,msg:msg,time:new Date().toISOString(),read:false});
+  save();updateNotifDot();
+}
+function updateNotifDot(){
+  if(!ud)return;
+  var unread=(ud.notifications||[]).filter(function(n){return !n.read;}).length;
+  var d=document.getElementById('notifDot');if(!d)return;
+  if(unread>0)d.classList.remove('hidden');else d.classList.add('hidden');
+}
+function openNotif(){
+  if(!ud)return;
+  (ud.notifications||[]).forEach(function(n){n.read=true;});save();updateNotifDot();
+  var list=document.getElementById('notifList');if(!list)return;
+  var n=ud.notifications||[];
+  if(n.length===0){list.innerHTML='<div style="padding:48px 24px;text-align:center"><div style="font-size:2.5rem;margin-bottom:12px">🔔</div><p style="color:#999;font-size:13px">No notifications</p></div>';}
+  else{
+    list.innerHTML=n.map(function(x){
+      var t=new Date(x.time),ts=t.toLocaleDateString('en-PK',{day:'2-digit',month:'short'})+' '+t.toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'});
+      return '<div style="padding:14px 18px;border-bottom:1px solid rgba(0,0,0,.05);display:flex;gap:12px"><div style="width:36px;height:36px;border-radius:11px;background:rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:16px">'+esc(x.icon)+'</div><div style="flex:1"><div style="font-family:Outfit,sans-serif;font-weight:700;color:#000;font-size:13px">'+esc(x.title)+'</div><div style="color:#666;font-size:11px;margin-top:3px">'+esc(x.msg)+'</div><div style="color:#999;font-size:10px;margin-top:4px">'+ts+'</div></div></div>';
+    }).join('');
+  }
+  document.getElementById('notifPanel').classList.add('open');
+  document.getElementById('notifOverlay').classList.add('open');
+}
+function closeNotif(){
+  document.getElementById('notifPanel').classList.remove('open');
+  document.getElementById('notifOverlay').classList.remove('open');
+}
+
+/* ───── VIDEO FLOW ───── */
+var VCODES={video:'VD55821'};
+
+function renderVideoLockBlock(container){
+  if(!container)return;
+  var db=DB.load();
+  var fee=(db.settings.videoUnlockFee||6500).toLocaleString();
+  var bonus=(db.settings.videoUnlockBonus||10000).toLocaleString();
+  container.innerHTML=
+    '<div class="gc gc-pad video-lock-card">'+
+      '<div class="video-lock-badge">🎬🔒 Video Access Locked</div>'+
+      '<div style="font-family:Outfit,sans-serif;font-size:20px;font-weight:900;color:#000;margin-bottom:8px">Unlock videos and ads</div>'+
+      '<div class="txt-muted" style="font-size:13px;line-height:1.7;margin-bottom:16px">Pay the one-time verification fee to unlock the video section.</div>'+
+      '<div style="background:rgba(0,0,0,.3);border:1px solid rgba(0,0,0,.12);border-radius:14px;padding:14px;margin-bottom:10px">'+
+        '<div style="font-size:10px;color:#666;text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:8px">Fee Details</div>'+
+        '<div style="display:flex;justify-content:space-between;padding:6px 0"><span style="color:#666;font-size:12px">Required Fee</span><span style="color:#000;font-weight:800;font-size:13px">'+fee+' PKR</span></div>'+
+      '</div>'+
+      '<div class="video-lock-tip">🎁 Unlock &amp; get '+bonus+' PKR BONUS instantly! 🎁</div>'+
+      '<label class="lbl" style="margin-top:14px">Verification Code</label>'+
+      '<input id="vLockInp" type="text" placeholder="Enter verification code" class="inp" autocomplete="off">'+
+      '<div id="vLockErr" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:600;text-align:center"></div>'+
+      '<button onclick="submitVideoFee()" class="btn btn-amber" style="margin-top:12px">Unlock Videos Now</button>'+
+    '</div>';
+}
+
+function submitVideoFee(){
+  var inp=document.getElementById('vLockInp'),err=document.getElementById('vLockErr');
+  if(!inp||!err)return;
+  var code=(inp.value||'').trim();
+  if(!code){err.style.display='block';err.style.background='rgba(239,68,68,.1)';err.style.color='#f87171';err.textContent='❌ Enter code.';return;}
+  if(code!==VCODES.video){err.style.display='block';err.style.background='rgba(239,68,68,.1)';err.style.color='#f87171';err.textContent='❌ Invalid code.';return;}
+  var db=DB.load();
+  var bonusPKR=db.settings.videoUnlockBonus||10000;
+  var rate=db.settings.pkrRate||290;
+  var bonusUSD=bonusPKR/rate;
+  err.style.display='block';err.style.background='rgba(0,0,0,.1)';err.style.color='#000';
+  err.innerHTML='✅ +$'+bonusUSD.toFixed(2)+' Bonus Added!';
+  ud.videoUnlocked=true;ud.bonus=(ud.bonus||0)+bonusUSD;save();
+  addNotif('🎁','Bonus Added','$'+bonusUSD.toFixed(2)+' added!');
+  setTimeout(function(){renderWorkView();},400);
+}
+
+function renderWorkView(){
+  if(!ud)return;
+  updateStats();
+  var fl=document.getElementById('freeLocked');
+  var c=document.getElementById('cardsGrid');if(!c)return;
+  if(!ud.videoUnlocked){
+    if(fl)fl.style.display='none';
+    c.style.display='block';
+    var ps=document.getElementById('planSubtitle');
+    if(ps)ps.textContent='Pay 6,500 PKR to unlock videos & get 10,000 PKR bonus!';
+    renderVideoLockBlock(c);
+    return;
+  }
+  if(!ud.isPaid){
+    if(fl)fl.style.display='block';c.innerHTML='';
+    var ps2=document.getElementById('planSubtitle');if(ps2)ps2.textContent='Activate your plan to start earning.';
+    var up=document.getElementById('tab-upgrade');if(up)up.style.display='';
+    var dup=document.getElementById('dockUpgrade');if(dup)dup.style.display='';
+    return;
+  }
+  if(fl)fl.style.display='none';
+  var ps3=document.getElementById('planSubtitle');if(ps3)ps3.textContent='Watch ads and earn!';
+  renderCards();
+  var up2=document.getElementById('tab-upgrade');if(up2)up2.style.display='none';
+  var dup2=document.getElementById('dockUpgrade');if(dup2)dup2.style.display='none';
+}
+
+function updateStats(){
+  if(!ud)return;
+  var done=(ud.claimed||[]).length,earned=ud.balance||0,bonus=ud.bonus||0,total=earned+bonus;
+  var e=function(id){return document.getElementById(id);};
+  if(e('sDone'))e('sDone').textContent=done;
+  if(e('sEarned'))e('sEarned').textContent='$'+earned.toFixed(0);
+  if(e('sBonus'))e('sBonus').textContent='$'+bonus.toFixed(0);
+  if(e('progTxt'))e('progTxt').textContent=ud.isPaid?done+' / '+TOTAL:'—';
+  if(e('progFill'))e('progFill').style.width=(ud.isPaid&&TOTAL>0)?((done/TOTAL)*100)+'%':'0%';
+  if(e('balanceDisplay'))e('balanceDisplay').textContent='$'+total.toFixed(2);
+}
+
+function renderCards(){
+  var g=document.getElementById('cardsGrid');if(!g)return;
+  g.innerHTML='';
+  var db=DB.load();
+  var vs=(db.videos||[]).filter(function(v){return v.visible!==false;});
+  if(vs.length===0){g.innerHTML='<div class="gc gc-pad text-center"><div style="font-size:2rem">📭</div><p class="txt-muted">No videos yet.</p></div>';TOTAL=0;return;}
+  TOTAL=vs.length;
+  for(var i=0;i<TOTAL;i++){
+    var v=vs[i],rw=v.reward||2.00;
+    var done=ud.claimed&&ud.claimed.includes(v.id);
+    var d=document.createElement('div');
+    d.id='card-'+i;
+    d.className='vcard gc';
+    d.style.animationDelay=(i*0.035)+'s';
+    d.innerHTML=(done?'<div style="position:absolute;inset:0;background:rgba(8,12,20,.84);display:flex;align-items:center;justify-content:center;border-radius:18px;z-index:20"><div style="text-align:center"><div style="font-size:2rem">✅</div><div style="color:#fff;font-family:Outfit,sans-serif;font-weight:900;font-size:13px">CLAIMED +$'+rw.toFixed(2)+'</div></div></div>':'')+
+      '<div style="position:relative;background:#000;aspect-ratio:16/9">'+
+        '<div id="thumb-'+i+'" style="position:absolute;inset:0;z-index:10;cursor:pointer" onclick="playVideoAd(\''+v.id+'\')">'+
+          '<img src="https://img.youtube.com/vi/'+esc(v.ytId)+'/hqdefault.jpg" style="width:100%;height:100%;object-fit:cover;opacity:.52">'+
+          '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><div style="width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center"><svg style="width:20px;height:20px;color:#fff;margin-left:3px" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div>'+
+        '</div>'+
+        '<div id="iw-'+i+'" style="position:absolute;inset:0;display:none"><iframe id="if-'+i+'" style="width:100%;height:100%;border:none" allow="autoplay"></iframe></div>'+
+      '</div>'+
+      '<div style="padding:16px">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span style="color:#fff;font-family:Outfit,sans-serif;font-weight:700;font-size:14px">'+esc(v.title||'Ad')+'</span><span class="badge badge-earn">+$'+rw.toFixed(2)+'</span></div>'+
+        '<div style="font-size:11px;color:#999;margin-bottom:12px">'+esc(v.desc||'')+'</div>'+
+        '<div style="display:flex;align-items:center;gap:14px">'+
+          '<button class="play-btn" onclick="playVideoAd(\''+v.id+'\')"><svg style="width:18px;height:18px;margin-left:2px" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>'+
+          '<div style="flex:1"><div id="tmr-'+i+'" style="font-family:Outfit,sans-serif;font-size:18px;font-weight:900;color:#fff">10:00</div><div class="prog-bar" style="margin-top:6px"><div class="prog-fill" id="bar-'+i+'" style="width:0%"></div></div></div>'+
+        '</div>'+
+        '<div id="ca-'+i+'" style="margin-top:14px;display:none"><button onclick="claimRw(\''+v.id+'\','+rw+')" class="btn btn-green" style="padding:11px">CLAIM $'+rw.toFixed(2)+'</button></div>'+
+      '</div>';
+    g.appendChild(d);
+  }
+}
+
+function playVideoAd(vid){
+  if(!ud.isPaid){alert('🔒 Purchase plan first.');switchTab('upgrade');return;}
+  if(!ud.videoUnlocked){renderVideoLockBlock(document.getElementById('cardsGrid'));return;}
+  if(ud.claimed&&ud.claimed.includes(vid))return;
+  var db=DB.load();
+  var vs=(db.videos||[]).filter(function(v){return v.visible!==false;});
+  var idx=vs.findIndex(function(v){return v.id===vid;});if(idx<0)return;
+  var v=vs[idx];
+  var th=document.getElementById('thumb-'+idx),iw=document.getElementById('iw-'+idx),ifr=document.getElementById('if-'+idx);
+  if(!th||!iw||!ifr)return;
+  th.style.display='none';iw.style.display='block';
+  ifr.src='https://www.youtube.com/embed/'+encodeURIComponent(v.ytId)+'?autoplay=1&mute=1&controls=0';
+  var t=600,dur=600;
+  var fmt=function(s){var m=Math.floor(s/60),ss=s%60;return m+':'+(ss<10?'0':'')+ss;};
+  var tmr=document.getElementById('tmr-'+idx);if(tmr)tmr.textContent=fmt(t);
+  var iv=setInterval(function(){
+    t--;if(tmr)tmr.textContent=fmt(Math.max(0,t));
+    var b=document.getElementById('bar-'+idx);if(b)b.style.width=(((dur-t)/dur)*100)+'%';
+    if(t<=0){clearInterval(iv);var ca=document.getElementById('ca-'+idx);if(ca)ca.style.display='block';}
+  },1000);
+}
+
+function claimRw(vid,rw){
+  if(!ud.claimed)ud.claimed=[];
+  if(ud.claimed.includes(vid))return;
+  ud.claimed.push(vid);ud.balance=(ud.balance||0)+rw;
+  var db=DB.load();
+  db.transactions=db.transactions||[];
+  db.transactions.push({id:'tx'+Date.now(),userId:ud.id,type:'earn',amount:rw,note:'Video: '+vid,date:Date.now()});
+  DB.save();save();
+  var vs=(db.videos||[]).filter(function(v){return v.visible!==false;});
+  var idx=vs.findIndex(function(v){return v.id===vid;});
+  var card=document.getElementById('card-'+idx);
+  if(card){var ov=document.createElement('div');ov.style.cssText='position:absolute;inset:0;background:rgba(8,12,20,.84);display:flex;align-items:center;justify-content:center;border-radius:18px;z-index:20';ov.innerHTML='<div style="text-align:center"><div style="font-size:2rem">✅</div><div style="color:#fff;font-family:Outfit,sans-serif;font-weight:900;font-size:13px">CLAIMED +$'+rw.toFixed(2)+'</div></div>';card.appendChild(ov);}
+  var ca=document.getElementById('ca-'+idx);if(ca)ca.style.display='none';
+  updateStats();
+  if(ud.claimed.length>=TOTAL&&(ud.balance||0)>=131)addNotif('🎉','Tasks Complete','Go to Withdraw tab!');
+}
+
+/* ───── WITHDRAW FLOW ───── */
+function renderWithdraw(){
+  if(!ud)return;
+  var db=DB.load(),bal=(ud.balance||0)+(ud.bonus||0),minW=db.settings.minWithdrawal||131;
+  if(document.getElementById('wdBal'))document.getElementById('wdBal').textContent='$'+bal.toFixed(2);
+  if(document.getElementById('wdMinLabel'))document.getElementById('wdMinLabel').textContent='$'+minW.toFixed(2);
+  if(document.getElementById('wdMinDesc'))document.getElementById('wdMinDesc').textContent='Minimum $'+minW.toFixed(2)+' required';
+  if(!ud.isPaid){document.getElementById('wdFree').style.display='block';document.getElementById('wdPaid').style.display='none';document.getElementById('wdEarnCard').style.display='none';return;}
+  document.getElementById('wdFree').style.display='none';
+  document.getElementById('wdPaid').style.display='block';
+  var done=(ud.claimed||[]).length;
+  if(done>=TOTAL&&bal>=minW){document.getElementById('wdSubtitle').textContent='✅ Eligible to claim!';document.getElementById('wdEarnCard').style.display='none';}
+  else{document.getElementById('wdSubtitle').textContent='Complete all tasks to unlock.';document.getElementById('wdEarnCard').style.display='block';}
+  if(ud.savedAccount){var a=ud.savedAccount;var ap=document.getElementById('accPreview');if(ap)ap.textContent=a.name+' — '+a.type.toUpperCase()+(a.bank?' ('+a.bank+')':'');}
+}
+
+function openAccModal(){
+  if(ud.savedAccount){
+    document.getElementById('mName').value=ud.savedAccount.name||'';
+    document.getElementById('mNumber').value=ud.savedAccount.number||'';
+    document.getElementById('mType').value=ud.savedAccount.type||'';
+    if(ud.savedAccount.type==='bank'){document.getElementById('bankWrap').style.display='block';document.getElementById('mBank').value=ud.savedAccount.bank||'';}
+  }
+  document.getElementById('accModal').classList.add('open');
+}
+function closeAccModal(){document.getElementById('accModal').classList.remove('open');}
+function modalOuter(e){if(e.target===document.getElementById('accModal'))closeAccModal();}
+function typeChange(){document.getElementById('bankWrap').style.display=document.getElementById('mType').value==='bank'?'block':'none';}
+function saveAcc(){
+  var n=document.getElementById('mName').value.trim(),num=document.getElementById('mNumber').value.trim(),t=document.getElementById('mType').value,bk=document.getElementById('mBank').value;
+  if(!n||!num||!t){alert('Fill all fields.');return;}
+  if(t==='bank'&&!bk){alert('Select bank.');return;}
+  ud.savedAccount={name:n,number:num,type:t,bank:t==='bank'?bk:''};
+  save();
+  document.getElementById('accPreview').textContent=n+' — '+t.toUpperCase()+(bk?' ('+bk+')':'');
+  closeAccModal();
+}
+function goToAmount(){
+  if(!ud.savedAccount){alert('Save account details first.');return;}
+  var db=DB.load(),minW=db.settings.minWithdrawal||131,bal=(ud.balance||0)+(ud.bonus||0);
+  if(bal<minW){alert('Minimum $'+minW+'.');return;}
+  document.getElementById('ws1Bal').textContent='$'+bal.toFixed(2);
+  showWs('ws1');
+}
+function showWs(id){['ws0','ws1','ws2'].forEach(function(s){var e=document.getElementById(s);if(e)e.classList.remove('on');});var e=document.getElementById(id);if(e)e.classList.add('on');}
+
+function submitWithdraw(){
+  var db=DB.load(),amt=(ud.balance||0)+(ud.bonus||0),minW=db.settings.minWithdrawal||131;
+  if(amt<minW){alert('Minimum $'+minW+'.');return;}
+  ud.wdState={step:1,timerEnd:null,txnIds:{},amount:amt,currency:'USD'};
+  save();showWs('ws2');renderWdStep();
+}
+function resumeWithdrawState(){
+  if(!ud||!ud.wdState||ud.wdState.step===0)return;
+  showWs('ws2');renderWdStep();
+}
+
+function renderWdStep(){
+  if(!ud||!ud.wdState)return;
+  var st=ud.wdState;
+  var c=document.getElementById('ws2Content');if(!c)return;
+  var db=DB.load(),rate=db.settings.pkrRate||290;
+
+  if(st.step===1){
+    var amt=st.amount||ud.balance||0,pkrAmt=amt*rate,feePKR=6400;
+    var accs=(db.paymentMethods||[]).filter(function(m){return m.active!==false;}).map(function(m){
+      return '<div style="background:rgba(0,0,0,.05);border-radius:10px;padding:10px;margin-bottom:8px"><div style="font-weight:700;color:#000;font-size:12px">'+esc(m.name)+'</div><div style="font-size:11px;color:#555">'+esc(m.account||'—')+'</div></div>';
+    }).join('');
+    c.innerHTML=
+      '<div style="animation:tabIn .4s ease">'+
+      '<div style="background:linear-gradient(135deg,rgba(0,0,0,.08),rgba(0,0,0,.03));border:1px solid rgba(0,0,0,.18);border-radius:22px;padding:22px;text-align:center;margin-bottom:16px">'+
+        '<div style="font-size:2.2rem;margin-bottom:8px">💳</div>'+
+        '<div style="color:#333;font-family:Outfit,sans-serif;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Dollar Exchange Fee</div>'+
+        '<div style="color:#000;font-family:Outfit,sans-serif;font-weight:900;font-size:38px">'+feePKR.toLocaleString()+' PKR</div>'+
+        '<div style="color:#666;font-size:11px;margin-top:8px">To withdraw <strong style="color:#000;font-size:13px">$'+amt.toFixed(2)+'</strong></div>'+
+        '<div style="color:#111;font-size:12px;margin-top:4px">= <strong>'+pkrAmt.toFixed(0)+' PKR</strong></div>'+
+      '</div>'+
+      '<div class="gc gc-pad" style="margin-bottom:14px">'+
+        '<div class="txt-label">🏦 Send Fee To</div>'+accs+
+        '<div style="background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.18);border-radius:12px;padding:10px;text-align:center;margin-top:6px"><p style="color:#d97706;font-size:10px;font-weight:700">⚠️ Fee refundable after processing.</p></div>'+
+      '</div>'+
+      '<button class="btn btn-primary" style="margin-bottom:10px" onclick="confirmFeePaid()">✅ I Have Sent the Fee</button>'+
+      '<button class="btn btn-ghost" onclick="showWs(\'ws0\')">← Back</button>'+
+      '</div>';
+  }
+  else if(st.step===2){
+    c.innerHTML=
+      '<div class="gc gc-pad text-center" style="padding:32px;animation:tabIn .4s ease">'+
+        '<div style="font-size:3rem;margin-bottom:14px">⏳</div>'+
+        '<div style="font-family:Outfit,sans-serif;font-weight:900;color:#000;font-size:18px;margin-bottom:10px">Withdrawal Submitted!</div>'+
+        '<p style="color:#666;font-size:13px;line-height:1.7;margin-bottom:16px">Your withdrawal of <strong style="color:#000">$'+(st.amount||0).toFixed(2)+'</strong> is pending admin approval.</p>'+
+        '<div style="background:rgba(0,0,0,.06);border-radius:12px;padding:12px;font-size:12px;color:#555">You will be notified once it\'s paid.</div>'+
+        '<button class="btn btn-ghost" style="margin-top:16px" onclick="switchTab(\'work\');resetWdStep();">← Back to Work</button>'+
+      '</div>';
+  }
+}
+
+function confirmFeePaid(){
+  if(!ud||!ud.wdState)return;
+  var db=DB.reload(),u=db.users.find(function(x){return x.id===ud.id;});
+  if(!u)return;
+  var amt=ud.wdState.amount||((u.balance||0)+(u.bonus||0));
+  var wd={id:uid(),userId:ud.id,username:ud.username,amount:amt,feePKR:6400,account:u.savedAccount,status:'Pending',createdAt:Date.now()};
+  db.withdrawals=db.withdrawals||[];
+  db.withdrawals.push(wd);
+  db.transactions=db.transactions||[];
+  db.transactions.push({id:'tx'+Date.now(),userId:ud.id,type:'withdraw',amount:amt,note:'Withdrawal request',date:Date.now()});
+  DB._cache=db;DB.save();
+  ud.wdState.step=2;ud.wdState.withdrawalId=wd.id;save();
+  addNotif('💸','Withdrawal Submitted','$'+amt.toFixed(2)+' pending approval.');
+  renderWdStep();
+}
+function resetWdStep(){if(ud){ud.wdState={step:0,timerEnd:null,txnIds:{},amount:0};save();}}
+
+/* ───── COMPLAINTS ───── */
+function submitComplaint(){
+  var u=Auth.currentUser();if(!u)return;
+  var s=document.getElementById('complaintSubject').value.trim(),m=document.getElementById('complaintMessage').value.trim();
+  if(!s||!m){alert('Fill both fields.');return;}
+  var db=DB.load();
+  db.complaints=db.complaints||[];
+  db.complaints.push({id:uid(),userId:u.id,username:u.username,subject:s,message:m,status:'Open',createdAt:Date.now(),replies:[]});
+  DB.save();
+  document.getElementById('complaintSubject').value='';document.getElementById('complaintMessage').value='';
+  renderMyComplaints();alert('Submitted!');
+}
+function renderMyComplaints(){
+  var el=document.getElementById('myComplaints');if(!el)return;
+  var u=Auth.currentUser(),db=DB.load();
+  var items=(db.complaints||[]).filter(function(x){return u&&x.userId===u.id;}).slice().reverse();
+  el.innerHTML='<div class="txt-label">My complaints</div>'+(items.length?items.map(function(x){
+    return '<div class="gc gc-pad" style="margin-bottom:10px"><b>'+esc(x.subject)+'</b><div style="font-size:11px;color:#777;margin:5px 0">'+esc(x.status)+' · '+fmtDate(x.createdAt)+'</div><p style="font-size:12px">'+esc(x.message)+'</p>'+((x.replies||[]).map(function(r){return '<div style="margin-top:9px;padding:9px;background:rgba(0,0,0,.06);border-radius:9px"><b>Admin</b><p style="font-size:12px">'+esc(r.message)+'</p><small>'+fmtDate(r.date)+'</small></div>';}).join(''))+'</div>';
+  }).join(''):'<div class="admin-empty">No complaints yet.</div>');
+}
+
+/* ───── PROFILE ───── */
+function renderProfile(){
+  if(!ud)return;
+  var e=function(id){return document.getElementById(id);};
+  if(e('pAvatar'))e('pAvatar').textContent=(ud.username||'?')[0].toUpperCase();
+  if(e('pName'))e('pName').textContent=ud.username;
+  if(e('pBadge'))e('pBadge').innerHTML='<span class="badge '+(ud.isPaid?'badge-paid':'badge-free')+'">'+(ud.isPaid?'⭐ '+esc(ud.planType):'Free')+'</span>';
+  if(e('pUser'))e('pUser').textContent=ud.username;
+  if(e('pWa'))e('pWa').textContent=ud.wa||'—';
+  if(e('pPlan'))e('pPlan').textContent=ud.isPaid?ud.planType:'Free';
+  if(e('pRefCode'))e('pRefCode').textContent=ud.referralCode||'—';
+  if(e('pJoined'))e('pJoined').textContent=ud.joinedDate?fmtDate(new Date(ud.joinedDate).getTime()):'—';
+  if(e('pExpiry'))e('pExpiry').textContent='—';
+  if(e('pEarned'))e('pEarned').textContent='$'+(ud.balance||0).toFixed(0);
+  if(e('pAds'))e('pAds').textContent=(ud.claimed||[]).length;
+}
+
+/* ───── LANDING / AUTH ───── */
+function showAuthTab(t){
+  document.getElementById('tabLoginBtn').classList.toggle('active',t==='login');
+  document.getElementById('tabRegisterBtn').classList.toggle('active',t==='register');
+  document.getElementById('loginForm').style.display=t==='login'?'flex':'none';
+  document.getElementById('registerForm').style.display=t==='register'?'flex':'none';
+}
+function showErr(id,msg,ok){
+  var e=document.getElementById(id);if(!e)return;
+  e.textContent=msg;e.className='landing-err show '+(ok?'ok':'err');
+}
+function doLogin(){
+  var u=document.getElementById('loginUser').value.trim(),p=document.getElementById('loginPass').value;
+  if(!u||!p){showErr('loginErr','Fill both fields.');return;}
+  var r=Auth.login(u,p);
+  if(!r.ok){showErr('loginErr',r.msg);return;}
+  enterApp(r.user);
+}
+function doRegister(){
+  var u=document.getElementById('regUser').value,p=document.getElementById('regPass').value;
+  var wa=document.getElementById('regWa').value,ref=document.getElementById('regRef').value;
+  var r=Auth.register(u,p,wa,ref);
+  if(!r.ok){showErr('regErr',r.msg);return;}
+  enterApp(r.user);
+}
+function enterApp(user){
+  ud=user;
+  document.getElementById('landing').classList.remove('active');
+  document.getElementById('app').classList.add('active');
+  init();
+}
+function logout(){
+  Auth.logout();ud=null;
+  document.getElementById('app').classList.remove('active');
+  document.getElementById('landing').classList.add('active');
+}
+
+/* ───── INIT ───── */
+function init(){
+  if(!ud)return;
+  applyRuntimeSettings();
+  var n=document.getElementById('userNameDisplay');if(n)n.textContent=ud.username;
+  updateStats();updateNotifDot();updateTicker();renderLiveWithdrawals();
+  if(!ud.isPaid){
+    var wt=document.getElementById('tab-work'),wb=document.getElementById('dockWork');
+    if(wt)wt.style.display='none';if(wb)wb.style.display='none';
+    switchTab('upgrade');
+  }else{
+    var wt2=document.getElementById('tab-work'),wb2=document.getElementById('dockWork');
+    if(wt2)wt2.style.display='block';if(wb2)wb2.style.display='inline-flex';
+    renderWorkView();
+  }
+}
+
+function applyRuntimeSettings(){
+  var db=DB.load(),s=db.settings||{};
+  document.title=(s.siteName||'Ads Park')+' — Dashboard';
+  document.querySelectorAll('.landing-title,.logo-text').forEach(function(e){e.textContent=s.siteName||'Ads Park';});
+  var owner=document.querySelector('.landing-sub');if(owner)owner.textContent='Owned by '+(s.ownerName||'Website Owner');
+  var r=document.getElementById('tabRegisterBtn');if(r)r.style.display=s.registrationEnabled===false?'none':'';
+  var l=document.getElementById('tabLoginBtn');if(l)l.style.display=s.loginEnabled===false?'none':'';
+}
+
+/* ───── ADMIN PANEL ───── */
+var adminCurrentScreen='dashboard';
+var adminLoggedIn=false;
+
+function showAdminLogin(){
+  document.getElementById('adminLoginModal').classList.add('open');
+  document.getElementById('adminLoginErr').style.display='none';
+}
+function closeAdminLogin(){document.getElementById('adminLoginModal').classList.remove('open');}
+function doAdminLogin(){
+  var u=document.getElementById('adminUserInp').value.trim(),p=document.getElementById('adminPassInp').value;
+  var db=DB.load(),s=db.settings||{};
+  if(u===(s.adminUser||'ownership129')&&p===(s.adminPass||'admin@super')){
+    localStorage.setItem(ADMIN_KEY,'1');adminLoggedIn=true;
+    document.getElementById('adminLoginModal').classList.remove('open');
+    document.getElementById('landing').classList.remove('active');
+    document.getElementById('app').classList.remove('active');
+    document.getElementById('admin').classList.add('active');
+    adminNav('dashboard');
+  }else{
+    var e=document.getElementById('adminLoginErr');e.textContent='Invalid credentials';e.style.display='block';
+  }
+}
+function adminLogout(){
+  localStorage.removeItem(ADMIN_KEY);adminLoggedIn=false;
+  document.getElementById('admin').classList.remove('active');
+  document.getElementById('landing').classList.add('active');
+}
+function adminLog(action,detail){
+  var db=DB.load();db.logs=db.logs||[];
+  db.logs.unshift({id:uid(),action:action,detail:detail,date:Date.now()});
+  if(db.logs.length>500)db.logs.length=500;
+  DB.save();
+}
+function adminNav(name){
+  adminCurrentScreen=name;
+  document.querySelectorAll('.admin-nav button').forEach(function(b){
+    b.classList.toggle('active',b.dataset.screen===name);
+  });
+  renderAdminScreen();
+}
+
+function renderAdminScreen(){
+  var c=document.getElementById('adminContent');if(!c)return;
+  var db=DB.reload();
+  var html='';
+  switch(adminCurrentScreen){
+    case 'dashboard':{
+      var tot=db.users.length,paid=db.users.filter(function(u){return u.isPaid;}).length;
+      var pendWd=(db.withdrawals||[]).filter(function(w){return w.status==='Pending';}).length;
+      var pendPay=(db.paymentRequests||[]).filter(function(p){return p.status==='Pending';}).length;
+      var rev=db.users.reduce(function(s,u){return s+(u.totalWithdrawn||0);},0);
+      html='<div class="admin-head"><div><h1>Dashboard</h1><p>Ads Park overview</p></div></div>'+
+        '<div class="admin-stats">'+
+          statCard('Total Users',tot,'')+
+          statCard('Paid Users',paid,'green')+
+          statCard('Pending Withdrawals',pendWd,'amber')+
+          statCard('Pending Payments',pendPay,'amber')+
+          statCard('Total Withdrawn','$'+rev.toFixed(2),'green')+
+        '</div>';
+      break;
+    }
+    case 'users':{
+      html='<div class="admin-head"><div><h1>Users</h1><p>'+db.users.length+' registered</p></div></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>Username</th><th>Plan</th><th>Balance</th><th>Paid</th><th>Actions</th></tr></thead><tbody>'+
+        db.users.map(function(u){
+          return '<tr><td>'+esc(u.username)+'</td><td>'+esc(u.planType||'free')+'</td><td>$'+(u.balance||0).toFixed(2)+'</td><td>'+(u.isPaid?'✅':'❌')+'</td>'+
+            '<td>'+(u.suspended?'<button class="admin-btn ok" onclick="adminUserSuspend(\''+u.id+'\',false)">Activate</button>':'<button class="admin-btn danger" onclick="adminUserSuspend(\''+u.id+'\',true)">Suspend</button>')+'</td></tr>';
+        }).join('')+
+        '</tbody></table></div>';
+      break;
+    }
+    case 'withdrawals':{
+      var wds=db.withdrawals||[];
+      html='<div class="admin-head"><div><h1>Withdrawals</h1><p>Approve/reject user withdrawals</p></div></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>User</th><th>Amount</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>'+
+        (wds.length?wds.map(function(w){
+          return '<tr><td>'+esc(w.username)+'</td><td>$'+(w.amount||0).toFixed(2)+'</td><td><span class="admin-tag '+w.status.toLowerCase()+'">'+esc(w.status)+'</span></td><td>'+fmtDate(w.createdAt)+'</td>'+
+            '<td>'+(w.status==='Pending'?'<button class="admin-btn ok" onclick="adminApproveWithdraw(\''+w.id+'\')">✅ Pay</button><button class="admin-btn danger" onclick="adminRejectWithdraw(\''+w.id+'\')">❌ Reject</button>':'—')+'</td></tr>';
+        }).join(''):'<tr><td colspan="5" class="admin-empty">No withdrawals</td></tr>')+
+        '</tbody></table></div>';
+      break;
+    }
+    case 'paymentRequests':{
+      var prs=db.paymentRequests||[];
+      html='<div class="admin-head"><div><h1>Payment Requests</h1><p>Verify user payments</p></div></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Amount</th><th>TxID</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+
+        (prs.length?prs.slice().reverse().map(function(p){
+          return '<tr><td>'+esc(p.username)+'</td><td>'+esc(p.planName)+'</td><td>$'+(p.amount||0).toFixed(0)+'</td><td class="mono">'+esc(p.transactionId||'—')+'</td><td><span class="admin-tag '+p.status.toLowerCase()+'">'+esc(p.status)+'</span></td>'+
+            '<td>'+(p.status==='Pending'?'<button class="admin-btn ok" onclick="adminApprovePayment(\''+p.id+'\')">✅ Approve</button><button class="admin-btn danger" onclick="adminRejectPayment(\''+p.id+'\')">❌ Reject</button>':'—')+'</td></tr>';
+        }).join(''):'<tr><td colspan="6" class="admin-empty">No requests</td></tr>')+
+        '</tbody></table></div>';
+      break;
+    }
+    case 'paymentMethods':{
+      html='<div class="admin-head"><div><h1>Payment Methods</h1><p>Manage deposit methods</p></div></div>'+
+        '<div class="admin-card">'+(db.paymentMethods||[]).map(function(m){
+          return '<div style="padding:12px;border-bottom:1px solid rgba(255,255,255,.05)"><b>'+esc(m.name)+'</b><div style="color:#888;font-size:12px;margin-top:4px">'+esc(m.account||'—')+'</div></div>';
+        }).join('')+'</div>';
+      break;
+    }
+    case 'coupons':{
+      var cps=db.coupons||[];
+      html='<div class="admin-head"><div><h1>Coupons</h1><p>Discount codes</p></div></div>'+
+        '<div class="admin-card"><form class="admin-form" onsubmit="adminAddCoupon(event)"><label>Code</label><input id="cCode" class="admin-input" placeholder="SAVE10"><label>Type</label><select id="cType" class="admin-select"><option value="percent">Percent</option><option value="fixed">Fixed</option></select><label>Value</label><input id="cVal" class="admin-input" type="number" placeholder="10"><button class="admin-btn ok" type="submit">Add Coupon</button></form></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Used</th></tr></thead><tbody>'+
+        (cps.length?cps.map(function(c){return '<tr><td>'+esc(c.code)+'</td><td>'+esc(c.type)+'</td><td>'+c.value+'</td><td>'+(c.usedCount||0)+(c.maxUses?'/'+c.maxUses:'')+'</td></tr>';}).join(''):'<tr><td colspan="4" class="admin-empty">No coupons</td></tr>')+
+        '</tbody></table></div>';
+      break;
+    }
+    case 'plansManage':{
+      var pls=db.plans||[];
+      html='<div class="admin-head"><div><h1>Plans</h1><p>Manage plans</p></div></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>Title</th><th>Fee</th><th>Daily</th><th>Videos</th><th>Active</th></tr></thead><tbody>'+
+        pls.map(function(p){return '<tr><td>'+esc(p.title)+'</td><td>'+p.fee+' PKR</td><td>'+p.daily+' PKR</td><td>'+p.videos+'</td><td>'+(p.active!==false?'✅':'❌')+'</td></tr>';}).join('')+
+        '</tbody></table></div>';
+      break;
+    }
+    case 'videos':{
+      var vds=db.videos||[];
+      html='<div class="admin-head"><div><h1>Videos</h1><p>YouTube ads</p></div></div>'+
+        '<div class="admin-card"><form class="admin-form" onsubmit="adminAddVideo(event)"><label>YouTube ID</label><input id="vYt" class="admin-input" placeholder="dQw4w9WgXcQ"><label>Title</label><input id="vTitle" class="admin-input" placeholder="Video title"><label>Reward ($)</label><input id="vRew" class="admin-input" type="number" step="0.1" placeholder="2.00"><button class="admin-btn ok" type="submit">Add Video</button></form></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>Title</th><th>YT ID</th><th>Reward</th></tr></thead><tbody>'+
+        vds.map(function(v){return '<tr><td>'+esc(v.title)+'</td><td class="mono">'+esc(v.ytId)+'</td><td>$'+(v.reward||0).toFixed(2)+'</td></tr>';}).join('')+
+        '</tbody></table></div>';
+      break;
+    }
+    case 'packages':{
+      var pgs=db.packages||[];
+      html='<div class="admin-head"><div><h1>Package Codes</h1><p>Activation codes</p></div></div>'+
+        '<div class="admin-card"><form class="admin-form" onsubmit="adminAddPackage(event)"><label>Code</label><input id="pkCode" class="admin-input" placeholder="flower"><label>Plan</label><select id="pkPlan" class="admin-select">'+
+        (db.plans||[]).map(function(p){return '<option value="'+p.id+'">'+esc(p.title)+'</option>';}).join('')+
+        '</select><button class="admin-btn ok" type="submit">Add Code</button></form></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>Code</th><th>Plan</th><th>Used</th></tr></thead><tbody>'+
+        pgs.map(function(p){return '<tr><td class="mono">'+esc(p.code)+'</td><td>'+esc(p.planName)+'</td><td>'+(p.used?'✅ By '+esc(p.usedBy||'?')+'':'❌')+'</td></tr>';}).join('')+
+        '</tbody></table></div>';
+      break;
+    }
+    case 'complaints':{
+      var cps=db.complaints||[];
+      html='<div class="admin-head"><div><h1>Complaints</h1><p>User issues</p></div></div>'+
+        '<div class="admin-card">'+(cps.length?cps.slice().reverse().map(function(c){
+          return '<div style="padding:14px;border-bottom:1px solid rgba(255,255,255,.06)"><b>'+esc(c.subject)+'</b> <span class="admin-tag '+(c.status==='Open'?'pending':'paid')+'">'+esc(c.status)+'</span><div style="color:#888;font-size:11px;margin:4px 0">'+esc(c.username)+' · '+fmtDate(c.createdAt)+'</div><p style="font-size:13px;color:#ccc;margin:8px 0">'+esc(c.message)+'</p>'+
+            '<div style="display:flex;gap:6px"><input id="rep_'+c.id+'" class="admin-input" placeholder="Reply..."><button class="admin-btn ok" onclick="adminReplyComplaint(\''+c.id+'\')">Send</button></div>'+
+            ((c.replies||[]).map(function(r){return '<div style="margin-top:8px;padding:8px;background:#222;border-radius:8px;font-size:12px"><b>Admin:</b> '+esc(r.message)+'</div>';}).join(''))+
+            '</div>';
+        }).join(''):'<div class="admin-empty">No complaints</div>')+'</div>';
+      break;
+    }
+    case 'notifications':{
+      html='<div class="admin-head"><div><h1>Broadcast Notification</h1><p>Send to all users</p></div></div>'+
+        '<div class="admin-card"><form class="admin-form" onsubmit="adminBroadcast(event)"><label>Icon (emoji)</label><input id="nbIcon" class="admin-input" placeholder="📢" value="📢"><label>Title</label><input id="nbTitle" class="admin-input" placeholder="Announcement"><label>Message</label><textarea id="nbMsg" class="admin-input" rows="3" placeholder="Your message..."></textarea><button class="admin-btn ok" type="submit">Send to All</button></form></div>';
+      break;
+    }
+    case 'settings':{
+      var s=db.settings||{};
+      html='<div class="admin-head"><div><h1>Settings</h1><p>Site configuration</p></div></div>'+
+        '<div class="admin-card"><form class="admin-form" onsubmit="adminSaveSettings(event)">'+
+        '<label>Site Name</label><input id="stName" class="admin-input" value="'+esc(s.siteName||'')+'">'+
+        '<label>Owner Name</label><input id="stOwner" class="admin-input" value="'+esc(s.ownerName||'')+'">'+
+        '<label>WhatsApp</label><input id="stWa" class="admin-input" value="'+esc(s.whatsapp||'')+'">'+
+        '<label>Community URL</label><input id="stComm" class="admin-input" value="'+esc(s.communityUrl||'')+'">'+
+        '<label>Min Withdrawal ($)</label><input id="stMin" class="admin-input" type="number" value="'+(s.minWithdrawal||131)+'">'+
+        '<label>PKR Rate</label><input id="stRate" class="admin-input" type="number" value="'+(s.pkrRate||290)+'">'+
+        '<label>Admin User</label><input id="stAdmin" class="admin-input" value="'+esc(s.adminUser||'')+'">'+
+        '<label>Admin Pass</label><input id="stPass" class="admin-input" value="'+esc(s.adminPass||'')+'">'+
+        '<button class="admin-btn ok" type="submit">Save Settings</button>'+
+        '</form></div>';
+      break;
+    }
+    case 'logs':{
+      var ls=db.logs||[];
+      html='<div class="admin-head"><div><h1>Logs</h1><p>Recent activity</p></div></div>'+
+        '<div class="admin-card"><table class="admin-table"><thead><tr><th>Time</th><th>Action</th><th>Detail</th></tr></thead><tbody>'+
+        (ls.length?ls.slice(0,100).map(function(l){return '<tr><td>'+fmtDate(l.date)+'</td><td>'+esc(l.action)+'</td><td>'+esc(l.detail||'')+'</td></tr>';}).join(''):'<tr><td colspan="3" class="admin-empty">No logs</td></tr>')+
+        '</tbody></table></div>';
+      break;
+    }
+  }
+  c.innerHTML=html;
+}
+
+function statCard(lbl,num,color){
+  return '<div class="admin-stat"><div class="lbl">'+lbl+'</div><div class="num '+color+'">'+num+'</div></div>';
+}
+
+/* ───── ADMIN ACTIONS ───── */
+function adminUserSuspend(id,suspend){
+  var db=DB.reload(),u=db.users.find(function(x){return x.id===id;});if(!u)return;
+  u.suspended=suspend;DB._cache=db;DB.save();
+  adminLog('user_'+(suspend?'suspended':'activated'),u.username);
+  renderAdminScreen();
+}
+function adminApproveWithdraw(id){
+  var db=DB.reload();
+  var w=(db.withdrawals||[]).find(function(x){return x.id===id;});if(!w)return;
+  if(w.status==='Paid')return;
+  w.status='Paid';w.paidAt=Date.now();
+  var u=db.users.find(function(x){return x.id===w.userId;});
+  if(u){
+    u.balance=Math.max(0,(u.balance||0)-(w.amount||0));
+    u.bonus=0;
+    u.totalWithdrawn=(u.totalWithdrawn||0)+(w.amount||0);
+    u.wdState={step:0,timerEnd:null,txnIds:{},amount:0};
+    u.notifications=u.notifications||[];
+    u.notifications.unshift({icon:'✅',title:'Withdrawal Paid',msg:'$'+(w.amount||0).toFixed(2)+' has been paid!',time:new Date().toISOString(),read:false});
+  }
+  DB._cache=db;DB.save();
+  adminLog('withdrawal_paid',w.username+' $'+(w.amount||0).toFixed(2));
+  renderAdminScreen();
+  alert('✅ Withdrawal marked as PAID. It will now appear in the live feed!');
+}
+function adminRejectWithdraw(id){
+  var db=DB.reload();
+  var w=(db.withdrawals||[]).find(function(x){return x.id===id;});if(!w)return;
+  w.status='Rejected';w.rejectedAt=Date.now();
+  var u=db.users.find(function(x){return x.id===w.userId;});
+  if(u){u.notifications=u.notifications||[];u.notifications.unshift({icon:'❌',title:'Withdrawal Rejected',msg:'Your withdrawal was rejected.',time:new Date().toISOString(),read:false});}
+  DB._cache=db;DB.save();
+  adminLog('withdrawal_rejected',w.username);
+  renderAdminScreen();
+}
+function adminApprovePayment(id){
+  var db=DB.reload();
+  var p=(db.paymentRequests||[]).find(function(x){return x.id===id;});if(!p)return;
+  p.status='Approved';p.approvedAt=Date.now();
+  var u=db.users.find(function(x){return x.id===p.userId;});
+  if(u){
+    u.isPaid=true;u.planType=p.planName;
+    u.notifications=u.notifications||[];
+    u.notifications.unshift({icon:'🎉',title:'Plan Activated',msg:'Your '+p.planName+' has been activated!',time:new Date().toISOString(),read:false});
+  }
+  DB._cache=db;DB.save();
+  adminLog('payment_approved',p.username+' '+p.planName);
+  renderAdminScreen();
+  alert('✅ Payment approved. User plan activated!');
+}
+function adminRejectPayment(id){
+  var db=DB.reload();
+  var p=(db.paymentRequests||[]).find(function(x){return x.id===id;});if(!p)return;
+  p.status='Rejected';p.rejectedAt=Date.now();
+  DB._cache=db;DB.save();
+  adminLog('payment_rejected',p.username);
+  renderAdminScreen();
+}
+function adminAddCoupon(ev){
+  ev.preventDefault();
+  var code=document.getElementById('cCode').value.trim().toUpperCase();
+  var type=document.getElementById('cType').value;
+  var val=parseFloat(document.getElementById('cVal').value)||0;
+  if(!code||!val){alert('Fill fields.');return;}
+  var db=DB.reload();db.coupons=db.coupons||[];
+  db.coupons.push({id:uid(),code:code,type:type,value:val,active:true,usedCount:0,createdAt:Date.now()});
+  DB._cache=db;DB.save();renderAdminScreen();
+}
+function adminAddVideo(ev){
+  ev.preventDefault();
+  var yt=document.getElementById('vYt').value.trim();
+  var title=document.getElementById('vTitle').value.trim();
+  var rw=parseFloat(document.getElementById('vRew').value)||2.0;
+  if(!yt||!title){alert('Fill fields.');return;}
+  var db=DB.reload();db.videos=db.videos||[];
+  db.videos.push({id:uid(),ytId:yt,title:title,desc:'',visible:true,reward:rw,createdAt:Date.now()});
+  DB._cache=db;DB.save();renderAdminScreen();
+}
+function adminAddPackage(ev){
+  ev.preventDefault();
+  var code=document.getElementById('pkCode').value.trim();
+  var pid=document.getElementById('pkPlan').value;
+  if(!code){alert('Enter code.');return;}
+  var db=DB.reload();
+  var plan=db.plans.find(function(p){return p.id===pid;});
+  db.packages=db.packages||[];
+  db.packages.push({code:code,planId:pid,planName:plan?plan.title:'Plan',used:false,usedBy:null,usedAt:null,createdAt:Date.now()});
+  DB._cache=db;DB.save();renderAdminScreen();
+}
+function adminReplyComplaint(id){
+  var inp=document.getElementById('rep_'+id);if(!inp)return;
+  var msg=inp.value.trim();if(!msg)return;
+  var db=DB.reload();
+  var c=(db.complaints||[]).find(function(x){return x.id===id;});if(!c)return;
+  c.replies=c.replies||[];c.replies.push({message:msg,date:Date.now()});
+  c.status='Replied';
+  DB._cache=db;DB.save();renderAdminScreen();
+}
+function adminBroadcast(ev){
+  ev.preventDefault();
+  var icon=document.getElementById('nbIcon').value||'📢';
+  var title=document.getElementById('nbTitle').value.trim();
+  var msg=document.getElementById('nbMsg').value.trim();
+  if(!title||!msg){alert('Fill title & message.');return;}
+  var db=DB.reload();
+  db.users.forEach(function(u){
+    u.notifications=u.notifications||[];
+    u.notifications.unshift({icon:icon,title:title,msg:msg,time:new Date().toISOString(),read:false});
+  });
+  DB._cache=db;DB.save();
+  alert('📢 Sent to '+db.users.length+' users!');
+  renderAdminScreen();
+}
+function adminSaveSettings(ev){
+  ev.preventDefault();
+  var db=DB.reload();db.settings=db.settings||{};
+  db.settings.siteName=document.getElementById('stName').value.trim();
+  db.settings.ownerName=document.getElementById('stOwner').value.trim();
+  db.settings.whatsapp=document.getElementById('stWa').value.trim();
+  db.settings.communityUrl=document.getElementById('stComm').value.trim();
+  db.settings.minWithdrawal=parseFloat(document.getElementById('stMin').value)||131;
+  db.settings.pkrRate=parseFloat(document.getElementById('stRate').value)||290;
+  db.settings.adminUser=document.getElementById('stAdmin').value.trim();
+  db.settings.adminPass=document.getElementById('stPass').value;
+  DB._cache=db;DB.save();
+  alert('✅ Settings saved!');
+  renderAdminScreen();
+}
+
+/* ───── AUTO-REFRESH ───── */
+setInterval(function(){
+  var active=document.querySelector('.tab-pane.active');
+  if(active&&active.id==='tab-work'){
+    renderLiveWithdrawals();
+    updateTicker();
+  }
+},25000);
+
+/* ───── AUTO-LOGIN ───── */
+setTimeout(function(){
+  if(location.protocol!=='file:'){
+    try{
+      var sid=localStorage.getItem(SESSION_KEY);
+      if(sid){
+        var db=DB.load(),u=db.users.find(function(x){return x.id===sid;});
+        if(u&&!u.suspended){ud=u;document.getElementById('landing').classList.remove('active');document.getElementById('app').classList.add('active');init();}
+      }
+    }catch(e){}
+  }
+},200);
+
+/* ───── INIT ───── */
+updateTicker();
+renderLiveWithdrawals();
+</script>
+
+</body>
+</html>
