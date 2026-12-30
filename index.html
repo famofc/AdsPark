@@ -897,18 +897,31 @@ function renderPlans(){
 /* ───────────── BUY MODAL ───────────── */
 var currentBuyPlanId=null;
 function openBuyModal(planId){
-  var db=DB.load();
-  var p=db.plans.find(function(x){return x.id===planId;});
+  // Always pull latest DB (payment methods added by admin)
+  var db=DB.reload();
+  var p=(db.plans||[]).find(function(x){return x.id===planId;});
   if(!p)return;
   currentBuyPlanId=planId;
   document.getElementById('buyPlanTitle').textContent=p.title+' — '+p.fee.toLocaleString()+' PKR';
   document.getElementById('buyPlanDesc').textContent='Daily Earning: '+p.daily.toLocaleString()+' PKR | Videos: '+p.videos+' per day';
   document.getElementById('buyAmtVal').textContent=p.fee.toLocaleString()+' PKR';
-  document.getElementById('communityBtn').href=db.settings.communityUrl||'#';
+  document.getElementById('communityBtn').href=(db.settings&&db.settings.communityUrl)||'#';
   document.getElementById('modalCodeInput').value='';
-  var ms=(db.paymentMethods||[]).filter(function(m){return m.active!==false;});var sel=document.getElementById('buyPaymentMethod');if(sel)sel.innerHTML=ms.map(function(m){return '<option value=\"'+esc(m.id)+'\">'+esc(m.name)+'</option>';}).join('');
-  ['buyCoupon','buyTransactionId','buyReceipt'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});document.getElementById('couponFeedback').textContent='';document.getElementById('buyPaymentStatus').textContent='';
-  document.getElementById('modalCodeMsg').style.display='none';
+  var ms=(db.paymentMethods||[]).filter(function(m){return m.active!==false;}).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
+  var sel=document.getElementById('buyPaymentMethod');
+  if(sel){
+    if(ms.length){
+      sel.innerHTML=ms.map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.name)+(m.account?' — '+esc(m.account):'')+'</option>';}).join('');
+    }else{
+      sel.innerHTML='<option value="">No payment methods available</option>';
+    }
+  }
+  ['buyCoupon','buyTransactionId','buyReceipt'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  var cf=document.getElementById('couponFeedback');if(cf)cf.textContent='';
+  var st=document.getElementById('buyPaymentStatus');if(st)st.textContent='';
+  var mcm=document.getElementById('modalCodeMsg');if(mcm)mcm.style.display='none';
+  // Force refresh account cards inside the modal
+  renderPaymentAccounts(true);
   document.getElementById('buyModal').classList.add('open');
 }
 function closeBuyModal(){document.getElementById('buyModal').classList.remove('open');}
@@ -1028,6 +1041,7 @@ function switchTab(name){
   if(name==='withdraw'){renderWithdraw();resumeWithdrawState();}
   if(name==='upgrade')renderPlans();
   if(name==='work')renderWorkView();
+  if(name==='upgrade'){DB.reload();renderPlans();renderPaymentAccounts(true);}
 }
 
 /* ───────────── NOTIFICATIONS ───────────── */
@@ -2178,7 +2192,42 @@ function adminPaymentMethods(){
  '<div class="admin-form"><label>Payment instructions</label><textarea id="pmInstructions" class="admin-input" rows="2" placeholder="Instructions for users"></textarea></div><input type="hidden" id="pmEditId"><button class="admin-btn ok" style="padding:11px;margin-top:12px" onclick="adminSavePaymentMethod()">Save Payment Method</button></div>'+ 
  '<div class="admin-card"><h3 style="margin-bottom:12px">Configured Methods ('+items.length+')</h3><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Method</th><th>Account</th><th>Limits</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+items.slice().sort(function(a,b){return (a.sort||0)-(b.sort||0)}).map(function(x){return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.holder)+'<br>'+esc(x.account||x.iban)+'</td><td>'+esc(x.min)+' - '+esc(x.max)+'</td><td><span class="admin-tag '+(x.active?'active':'suspended')+'">'+(x.active?'Active':'Disabled')+'</span></td><td><button class="admin-btn ghost" onclick="adminEditPaymentMethod(\''+x.id+'\')">Edit</button> <button class="admin-btn warn" onclick="adminTogglePaymentMethod(\''+x.id+'\')">Toggle</button> <button class="admin-btn danger" onclick="adminDeletePaymentMethod(\''+x.id+'\')">Delete</button></td></tr>';}).join('')+'</tbody></table></div></div>';
 }
-function adminSavePaymentMethod(){var db=DB.load(),id=document.getElementById('pmEditId').value;var name=document.getElementById('pmName').value.trim();if(!name){alert('Method name is required.');return;}var obj={id:id||uid(),name:name,holder:document.getElementById('pmHolder').value.trim(),account:document.getElementById('pmAccount').value.trim(),iban:document.getElementById('pmIban').value.trim(),bank:document.getElementById('pmBank').value.trim(),logo:document.getElementById('pmLogo').value.trim(),qr:document.getElementById('pmQr').value.trim(),min:toNum(document.getElementById('pmMin').value,1),max:toNum(document.getElementById('pmMax').value,100000),sort:toNum(document.getElementById('pmSort').value,1),instructions:document.getElementById('pmInstructions').value.trim(),active:true};var i=db.paymentMethods.findIndex(function(x){return x.id===id;});if(i>=0){obj.active=db.paymentMethods[i].active;db.paymentMethods[i]=obj;}else db.paymentMethods.push(obj);DB.save();adminLog('payment_method_saved',name);adminNav('paymentMethods');}
+function adminSavePaymentMethod(){
+  var db=DB.load();
+  db.paymentMethods=db.paymentMethods||[];
+  var id=(document.getElementById('pmEditId').value||'').trim();
+  var name=document.getElementById('pmName').value.trim();
+  if(!name){alert('Method name is required.');return;}
+  var obj={
+    id:id||uid(),
+    name:name,
+    holder:document.getElementById('pmHolder').value.trim(),
+    account:document.getElementById('pmAccount').value.trim(),
+    iban:document.getElementById('pmIban').value.trim(),
+    bank:document.getElementById('pmBank').value.trim(),
+    logo:document.getElementById('pmLogo').value.trim(),
+    qr:document.getElementById('pmQr').value.trim(),
+    min:toNum(document.getElementById('pmMin').value,1),
+    max:toNum(document.getElementById('pmMax').value,100000),
+    sort:toNum(document.getElementById('pmSort').value,1),
+    instructions:document.getElementById('pmInstructions').value.trim(),
+    active:true
+  };
+  var i=id?db.paymentMethods.findIndex(function(x){return x.id===id;}):-1;
+  if(i>=0){
+    // keep previous active flag if editing
+    if(db.paymentMethods[i].active===false)obj.active=false;
+    db.paymentMethods[i]=obj;
+  }else{
+    db.paymentMethods.push(obj);
+  }
+  DB._cache=db;
+  DB.save();
+  adminLog('payment_method_saved',name);
+  renderPaymentAccounts(true);
+  alert('✅ Payment method saved: '+name+(obj.account?' ('+obj.account+')':''));
+  adminNav('paymentMethods');
+}
 function adminEditPaymentMethod(id){var x=DB.load().paymentMethods.find(function(a){return a.id===id;});if(!x)return;[['pmEditId','id'],['pmName','name'],['pmHolder','holder'],['pmAccount','account'],['pmIban','iban'],['pmBank','bank'],['pmLogo','logo'],['pmQr','qr'],['pmMin','min'],['pmMax','max'],['pmSort','sort'],['pmInstructions','instructions']].forEach(function(pair){document.getElementById(pair[0]).value=x[pair[1]]==null?'':x[pair[1]];});window.scrollTo(0,0);}
 function adminTogglePaymentMethod(id){var db=DB.load(),x=db.paymentMethods.find(function(a){return a.id===id;});if(x){x.active=!x.active;DB.save();adminLog('payment_method_toggle',x.name);adminNav('paymentMethods');}}
 function adminDeletePaymentMethod(id){if(!confirm('Delete this payment method?'))return;var db=DB.load();db.paymentMethods=db.paymentMethods.filter(function(x){return x.id!==id;});DB.save();adminLog('payment_method_deleted',id);adminNav('paymentMethods');}
@@ -2315,18 +2364,22 @@ function adminLog(action,detail){
    ═══════════════════════════════════════════════════════════════ */
 function renderPaymentAccounts(force){
   var db=DB.load();
-  var methods=(db.paymentMethods||[]).filter(function(m){return m.active!==false;}).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
+  var methods=(db.paymentMethods||[]).filter(function(m){return m && m.active!==false;}).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
   var html=methods.map(function(a){
-    var details=[['Account Holder',a.holder],['Account Number',a.account],['IBAN',a.iban],['Bank',a.bank]].filter(function(x){return x[1];});
+    var details=[['Account Holder',a.holder],['Account Number',a.account],['IBAN',a.iban],['Bank',a.bank]].filter(function(x){return x[1] && String(x[1]).trim();});
+    var hasDetails=details.length>0;
     return '<div style="background:rgba(0,0,0,.035);border:1px solid rgba(0,0,0,.12);border-radius:12px;padding:16px;margin-bottom:10px">'+
-      '<div style="display:flex;align-items:center;gap:9px;margin-bottom:10px">'+(a.logo?'<img src="'+esc(a.logo)+'" alt="" style="width:30px;height:30px;object-fit:contain">':'')+'<b style="font-size:12px">💳 '+esc(a.name)+'</b></div>'+
-      details.map(function(x){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)"><span style="color:#666;font-size:12px">'+esc(x[0])+'</span><span style="color:#000;font-weight:800;font-size:12px;text-align:right;word-break:break-all">'+esc(x[1])+'</span></div>';}).join('')+
+      '<div style="display:flex;align-items:center;gap:9px;margin-bottom:10px">'+(a.logo?'<img src="'+esc(a.logo)+'" alt="" style="width:30px;height:30px;object-fit:contain;border-radius:6px">':'')+'<b style="font-size:13px;color:#000">💳 '+esc(a.name||'Payment Method')+'</b></div>'+
+      (hasDetails?details.map(function(x){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)"><span style="color:#666;font-size:12px">'+esc(x[0])+'</span><span style="color:#000;font-weight:800;font-size:12px;text-align:right;word-break:break-all">'+esc(x[1])+'</span></div>';}).join(''):'<div style="padding:8px 0;color:#999;font-size:12px">Account details not set yet. Contact admin.</div>')+
       (a.qr?'<img src="'+esc(a.qr)+'" alt="Payment QR" style="display:block;max-width:150px;max-height:150px;object-fit:contain;margin:12px auto">':'')+
       (a.instructions?'<p style="font-size:11px;color:#555;line-height:1.6;margin-top:8px">'+esc(a.instructions)+'</p>':'')+
       (a.account?'<button type="button" class="acc-copy" data-n="'+esc(a.account)+'" style="margin-top:8px;border:1px solid rgba(0,0,0,.2);background:#fff;color:#000;border-radius:8px;padding:5px 10px;font-size:10px;font-weight:800;cursor:pointer">Copy Account Number</button>':'')+
       '</div>';
   }).join('');
-  document.querySelectorAll('.acc-list').forEach(function(el){var out=html||'<div style="padding:12px;border:1px dashed #aaa;border-radius:10px;color:#777;font-size:12px;text-align:center">No active payment methods are available. Please contact support.</div>';if(el.innerHTML!==out)el.innerHTML=out;});
+  var out=html||'<div style="padding:12px;border:1px dashed #aaa;border-radius:10px;color:#777;font-size:12px;text-align:center">No active payment methods are available. Please contact support.</div>';
+  document.querySelectorAll('.acc-list').forEach(function(el){
+    if(force || el.innerHTML!==out)el.innerHTML=out;
+  });
 }
 (function(){
   document.addEventListener('click',function(e){
