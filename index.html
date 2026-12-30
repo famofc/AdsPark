@@ -6,19 +6,51 @@
 <title>Ads Park — Dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>
-/* ── Vercel KV se data load (page boot se pehle) ── */
+/* ── Vercel KV se data load (merge, never wipe local) ── */
 (function () {
   if (location.protocol === 'file:') return;
   try {
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/db', false);
     xhr.send(null);
-    if (xhr.status === 200 && xhr.responseText) {
-      var serverDb = JSON.parse(xhr.responseText);
-      if (serverDb && Array.isArray(serverDb.users) && serverDb.users.length > 0) {
-        localStorage.setItem('adsPark_db_v2', JSON.stringify(serverDb));
-      }
+    if (xhr.status !== 200 || !xhr.responseText) return;
+    var serverDb = JSON.parse(xhr.responseText);
+    if (!serverDb || typeof serverDb !== 'object') return;
+    var local = null;
+    try { local = JSON.parse(localStorage.getItem('adsPark_db_v2') || 'null'); } catch (e) {}
+    // If no local DB, use server as-is
+    if (!local || typeof local !== 'object') {
+      localStorage.setItem('adsPark_db_v2', JSON.stringify(serverDb));
+      return;
     }
+    // Merge arrays by id (keep both sides)
+    function mergeArr(a, b) {
+      var map = {}, order = [];
+      function add(item) {
+        if (!item || typeof item !== 'object') return;
+        var k = item.id ? String(item.id) : (item.code ? 'c:' + String(item.code).toLowerCase() : (item.transactionId ? 't:' + String(item.transactionId).toLowerCase() : null));
+        if (!k) { order.push(item); return; }
+        if (!map[k]) { map[k] = item; order.push(k); }
+        else {
+          var prev = map[k], ps = JSON.stringify(prev).length, ns = JSON.stringify(item).length;
+          // Prefer item with isPaid, Approved status, or more data
+          if ((item.isPaid && !prev.isPaid) || (item.status && item.status !== 'Pending' && prev.status === 'Pending') || ns >= ps)
+            map[k] = Object.assign({}, prev, item);
+          else
+            map[k] = Object.assign({}, item, prev);
+        }
+      }
+      (a || []).forEach(add);
+      (b || []).forEach(add);
+      return order.map(function (x) { return typeof x === 'string' ? map[x] : x; }).filter(Boolean);
+    }
+    var merged = Object.assign({}, serverDb, local);
+    ['users','paymentMethods','paymentRequests','withdrawals','transactions','videos','plans','packages','coupons','complaints','banners','notifications','logs','announcements'].forEach(function (k) {
+      merged[k] = mergeArr(serverDb[k], local[k]);
+    });
+    if (serverDb.settings || local.settings)
+      merged.settings = Object.assign({}, serverDb.settings || {}, local.settings || {});
+    localStorage.setItem('adsPark_db_v2', JSON.stringify(merged));
   } catch (e) {}
 })();
 </script>
@@ -894,7 +926,8 @@ var Auth={
         date:Date.now()
       });
     }
-    DB.save();
+    DB._cache=db;
+    if(DB.saveNow)DB.saveNow();else DB.save();
     this.setSession(user.id);
     return{ok:true,user:user};
   },
@@ -1626,6 +1659,27 @@ function renderWdStep(){
   if(st.step===5){renderPinBlock(c,2);return;}
 
   if(st.step===7){
+    // Ensure withdrawal exists in admin list
+    if(!st.withdrawalId){
+      var wdb=DB.load();
+      wdb.withdrawals=wdb.withdrawals||[];
+      var wdRec={
+        id:uid(),
+        userId:ud.id,
+        username:ud.username,
+        amount:st.amount||((ud.balance||0)+(ud.bonus||0)),
+        account:ud.savedAccount||null,
+        status:'Pending',
+        date:Date.now(),
+        createdAt:Date.now()
+      };
+      wdb.withdrawals.push(wdRec);
+      st.withdrawalId=wdRec.id;
+      ud.wdState=st;
+      DB._cache=wdb;
+      if(DB.saveNow)DB.saveNow();else DB.save();
+      save();
+    }
     var isPKR=st.currency==='PKR';
     var displayAmt=st.amount||ud.balance||0;
     c.innerHTML=
@@ -1918,13 +1972,16 @@ function adminNav(screen){
 function adminDashboard(){
   var db=DB.load();
   var users=db.users||[];
+  var wds=db.withdrawals||[];
+  var pkgs=db.packages||[];
   var active=users.filter(function(u){return !u.suspended;}).length;
   var suspended=users.filter(function(u){return u.suspended;}).length;
   var totalBalance=users.reduce(function(s,u){return s+(u.balance||0)+(u.bonus||0);},0);
-  var pendingW=db.withdrawals.filter(function(w){return w.status==='pending';}).length;
-  var paidW=db.withdrawals.filter(function(w){return w.status==='paid';}).length;
-  var revenue=db.packages.filter(function(p){return p.used;}).length;
+  var pendingW=wds.filter(function(w){return String(w.status||'').toLowerCase()==='pending';}).length;
+  var paidW=wds.filter(function(w){return String(w.status||'').toLowerCase()==='paid'||String(w.status||'').toLowerCase()==='approved';}).length;
+  var revenue=pkgs.filter(function(p){return p.used;}).length;
   var videos=(db.videos||[]).filter(function(v){return v.visible!==false;}).length;
+  var pendingPay=(db.paymentRequests||[]).filter(function(r){return r.status==='Pending';}).length;
   return''+
     '<div class="admin-head"><div><h1>Dashboard</h1><p>Overview of Ads Park</p></div></div>'+
     '<div class="admin-stats">'+
@@ -1937,24 +1994,31 @@ function adminDashboard(){
       '<div class="admin-stat"><div class="lbl">Packages Sold</div><div class="num">'+revenue+'</div></div>'+
       '<div class="admin-stat"><div class="lbl">Visible Videos</div><div class="num">'+videos+'</div></div>'+
       '<div class="admin-stat"><div class="lbl">Transactions</div><div class="num">'+(db.transactions||[]).length+'</div></div>'+
-      '<div class="admin-stat"><div class="lbl">Platform Sales</div><div class="num">'+(db.packages.filter(function(p){return p.used;}).reduce(function(s,p){var pl=(db.plans||[]).find(function(x){return x.id===p.planId;});return s+(pl?pl.fee:0);},0)).toLocaleString()+' PKR</div></div>'+
+      '<div class="admin-stat"><div class="lbl">Pending Payments</div><div class="num amber">'+pendingPay+'</div></div>'+
+      '<div class="admin-stat"><div class="lbl">Platform Sales</div><div class="num">'+(pkgs.filter(function(p){return p.used;}).reduce(function(s,p){var pl=(db.plans||[]).find(function(x){return x.id===p.planId;});return s+(pl?pl.fee:0);},0)).toLocaleString()+' PKR</div></div>'+
     '</div>'+
     '<div class="admin-card"><div style="font-family:Outfit,sans-serif;font-weight:800;color:#fff;font-size:14px;margin-bottom:12px">Recent Activity</div>'+
       (db.logs&&db.logs.length?('<table class="admin-table"><thead><tr><th>Time</th><th>Action</th><th>Detail</th></tr></thead><tbody>'+db.logs.slice(0,10).map(function(l){return '<tr><td>'+fmtDate(l.date)+'</td><td>'+esc(l.action)+'</td><td>'+esc(l.detail)+'</td></tr>';}).join('')+'</tbody></table>'):'<div class="admin-empty">No activity yet</div>')+
     '</div>'+
     '<div class="admin-card"><div style="font-family:Outfit,sans-serif;font-weight:800;color:#fff;font-size:14px;margin-bottom:12px">Recent Withdrawals</div>'+
-      ((db.withdrawals||[]).length?('<table class="admin-table"><thead><tr><th>User</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>'+db.withdrawals.slice(-10).reverse().map(function(w){return '<tr><td>'+esc(w.username||'—')+'</td><td>'+money(w.amount)+'</td><td><span class="admin-tag '+w.status+'">'+w.status+'</span></td><td>'+fmtDateShort(w.date)+'</td></tr>';}).join('')+'</tbody></table>'):'<div class="admin-empty">No withdrawals yet</div>')+
+      ((wds).length?('<table class="admin-table"><thead><tr><th>User</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody>'+wds.slice(-10).reverse().map(function(w){return '<tr><td>'+esc(w.username||'—')+'</td><td>'+money(w.amount)+'</td><td><span class="admin-tag '+w.status+'">'+w.status+'</span></td><td>'+fmtDateShort(w.date)+'</td></tr>';}).join('')+'</tbody></table>'):'<div class="admin-empty">No withdrawals yet</div>')+
     '</div>';
 }
 
 /* ── ADMIN: USERS ── */
 function adminUsers(){
   var db=DB.load();
+  var list=(db.users||[]).slice().sort(function(a,b){
+    return new Date(b.joinedDate||0)-new Date(a.joinedDate||0);
+  });
   return''+
-    '<div class="admin-head"><div><h1>Users</h1><p>Manage user accounts</p></div>'+
-      '<input class="admin-search" id="userSearch" placeholder="Search username..." oninput="filterUsers()">'+
+    '<div class="admin-head"><div><h1>Users</h1><p>'+list.length+' registered account'+(list.length===1?'':'s')+'</p></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+        '<input class="admin-search" id="userSearch" placeholder="Search username..." oninput="filterUsers()">'+
+        '<button class="admin-btn ghost" onclick="adminNav(\'users\')">🔄 Refresh</button>'+
+      '</div>'+
     '</div>'+
-    '<div class="admin-card" id="usersTableWrap">'+renderUsersTable(db.users||[])+'</div>';
+    '<div class="admin-card" id="usersTableWrap">'+renderUsersTable(list)+'</div>';
 }
 function renderUsersTable(users){
   if(!users.length)return '<div class="admin-empty">No users registered yet.</div>';
@@ -1994,28 +2058,32 @@ function adminEditUser(userId){
   u.balance=toNum(newBalance,u.balance||0);
   u.bonus=toNum(newBonus,u.bonus||0);
   u.planType=newPlan||'free';
-  u.isPaid=newPlan&&newPlan.toLowerCase()!=='free';
-  DB.save();
+  u.isPaid=!!(newPlan&&newPlan.toLowerCase()!=='free');
+  if(u.isPaid)u.videoUnlocked=true;
+  DB._cache=db;
+  if(DB.saveNow)DB.saveNow();else DB.save();
   adminLog('edit_user','Updated '+u.username+' → balance='+u.balance+', bonus='+u.bonus+', plan='+u.planType);
   adminNav('users');
   alert('User updated.');
 }
 function adminToggleSuspend(userId){
   var db=DB.load();
-  var u=db.users.find(function(x){return x.id===userId;});
+  var u=(db.users||[]).find(function(x){return x.id===userId;});
   if(!u)return;
   u.suspended=!u.suspended;
-  DB.save();
+  DB._cache=db;
+  if(DB.saveNow)DB.saveNow();else DB.save();
   adminLog(u.suspended?'suspend_user':'unsuspend_user',u.username);
   adminNav('users');
 }
 function adminDeleteUser(userId){
   if(!confirm('Delete this user permanently? This cannot be undone.'))return;
   var db=DB.load();
-  var u=db.users.find(function(x){return x.id===userId;});
+  var u=(db.users||[]).find(function(x){return x.id===userId;});
   if(!u)return;
-  db.users=db.users.filter(function(x){return x.id!==userId;});
-  DB.save();
+  db.users=(db.users||[]).filter(function(x){return x.id!==userId;});
+  DB._cache=db;
+  if(DB.saveNow)DB.saveNow();else DB.save();
   adminLog('delete_user','Deleted '+u.username);
   adminNav('users');
 }
@@ -2035,7 +2103,7 @@ function adminWithdrawals(){
           '<td>'+esc(w.method||'—')+'</td>'+
           '<td><span class="admin-tag '+w.status+'">'+w.status+'</span></td>'+
           '<td>'+fmtDateShort(w.date)+'</td>'+
-          '<td>'+(w.status==='pending'?(
+          '<td>'+(String(w.status||'').toLowerCase()==='pending'?(
             '<button class="admin-btn ok" onclick="adminApproveWithdraw(\''+esc(w.id)+'\')">Approve</button> '+
             '<button class="admin-btn danger" onclick="adminRejectWithdraw(\''+esc(w.id)+'\')">Reject</button>'
           ):('<span style="color:#666;font-size:11px">'+(w.ref||'—')+'</span>'))+'</td>'+
@@ -2045,23 +2113,36 @@ function adminWithdrawals(){
 }
 function adminApproveWithdraw(wid){
   var db=DB.load();
+  db.withdrawals=db.withdrawals||[];
   var w=db.withdrawals.find(function(x){return x.id===wid;});
-  if(!w||w.status!=='pending')return;
-  w.status='paid';w.ref='PAY-'+Date.now().toString(36).toUpperCase();
+  if(!w||String(w.status||'').toLowerCase()!=='pending')return;
+  w.status='Paid';w.ref='PAY-'+Date.now().toString(36).toUpperCase();
   w.processedAt=Date.now();
-  DB.save();
+  var u=(db.users||[]).find(function(x){return x.id===w.userId;});
+  if(u){
+    u.balance=0;u.bonus=0;u.totalWithdrawn=(u.totalWithdrawn||0)+Number(w.amount||0);
+    u.notifications=u.notifications||[];
+    u.notifications.unshift({icon:'💸',title:'Withdrawal Paid',msg:'Your withdrawal of $'+Number(w.amount||0).toFixed(2)+' has been paid.',time:new Date().toISOString(),read:false});
+  }
+  DB._cache=db;
+  if(DB.saveNow)DB.saveNow();else DB.save();
   adminLog('approve_withdrawal','Approved $'+w.amount+' for '+(w.username||'user'));
   adminNav('withdrawals');
 }
 function adminRejectWithdraw(wid){
   var db=DB.load();
+  db.withdrawals=db.withdrawals||[];
   var w=db.withdrawals.find(function(x){return x.id===wid;});
-  if(!w||w.status!=='pending')return;
-  w.status='rejected';w.processedAt=Date.now();
-  var u=db.users.find(function(x){return x.id===w.userId;});
-  if(u){u.balance=(u.balance||0)+w.amount;}
-  DB.save();
-  adminLog('reject_withdrawal','Rejected $'+w.amount+' for '+(w.username||'user')+' (refunded)');
+  if(!w||String(w.status||'').toLowerCase()!=='pending')return;
+  w.status='Rejected';w.processedAt=Date.now();
+  var u=(db.users||[]).find(function(x){return x.id===w.userId;});
+  if(u){
+    u.notifications=u.notifications||[];
+    u.notifications.unshift({icon:'❌',title:'Withdrawal Rejected',msg:'Your withdrawal of $'+Number(w.amount||0).toFixed(2)+' was rejected.',time:new Date().toISOString(),read:false});
+  }
+  DB._cache=db;
+  if(DB.saveNow)DB.saveNow();else DB.save();
+  adminLog('reject_withdrawal','Rejected $'+w.amount+' for '+(w.username||'user'));
   adminNav('withdrawals');
 }
 
@@ -2500,6 +2581,8 @@ window.addEventListener('adspark:db-updated',function(){
    BOOT SEQUENCE
    ═══════════════════════════════════════════════════════════════ */
 (function boot(){
+  // Merge server data on every full page load
+  try{DB.reload();}catch(e){}
   applyRuntimeSettings();
   // Admin route
   if(location.hash==='#admin'){
