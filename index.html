@@ -989,7 +989,7 @@ function _doActivate(code,msgId){
     return;
   }
   pkg.used=true;pkg.usedBy=ud.id;pkg.usedAt=Date.now();
-  ud.isPaid=true;ud.planType=pkg.planId;
+  ud.isPaid=true;ud.videoUnlocked=true;ud.planType=pkg.planId;
   var plan=db.plans.find(function(p){return p.id===pkg.planId;});
   if(plan){ud.planType=plan.title;}
   DB.save();save();
@@ -1130,24 +1130,28 @@ function renderWorkView(){
   var fl=document.getElementById('freeLocked');
   var container=document.getElementById('cardsGrid');
   if(!container)return;
-  if(!ud.videoUnlocked){
-    if(fl)fl.style.display='none';
-    container.style.display='block';
-    var ps=document.getElementById('planSubtitle');
-    if(ps){ps.textContent='Pay 6,500 PKR to unlock videos & get 10,000 PKR bonus!';ps.style.color='#111';}
-    renderVideoLockBlock(container);
-    return;
+
+  // Paid plan = videos unlocked (auto-sync flag for older accounts)
+  if(ud.isPaid && !ud.videoUnlocked){
+    ud.videoUnlocked=true;
+    save();
   }
+
+  // Not paid → show upgrade lock
   if(!ud.isPaid){
     if(fl)fl.style.display='block';
     container.innerHTML='';
+    container.style.display='block';
     var ps2=document.getElementById('planSubtitle');
     if(ps2)ps2.textContent='Activate your plan to start earning.';
     var upTab=document.getElementById('tab-upgrade');if(upTab)upTab.style.display='';
     var dockUp=document.getElementById('dockUpgrade');if(dockUp)dockUp.style.display='';
     return;
   }
+
+  // Paid → show videos
   if(fl)fl.style.display='none';
+  container.style.display='block';
   var ps3=document.getElementById('planSubtitle');
   if(ps3){ps3.textContent='Watch all ads and earn $131 total!';ps3.style.color='#000';}
   buildVids();
@@ -1211,6 +1215,12 @@ function refreshUserPanelFromDB(){
 }
 function init(){
   if(!ud)return;
+  // Always pull latest user from DB (picks up admin approval)
+  try{
+    var fresh=DB.reload().users.find(function(u){return u.id===ud.id;});
+    if(fresh)ud=fresh;
+  }catch(e){}
+  if(ud.isPaid && !ud.videoUnlocked){ud.videoUnlocked=true;save();}
   applyRuntimeSettings();
   var nameEl=document.getElementById('userNameDisplay');
   if(nameEl)nameEl.textContent=ud.username;
@@ -1295,7 +1305,7 @@ function renderCards(){
 var _playingIndex=null;
 function playVideoAd(videoId){
   if(!ud.isPaid){alert('🔒 Please purchase a plan first.');switchTab('upgrade');return;}
-  if(!ud.videoUnlocked){renderVideoLockBlock(document.getElementById('cardsGrid'));return;}
+  if(ud.isPaid&&!ud.videoUnlocked){ud.videoUnlocked=true;save();}
   if(ud.claimed&&ud.claimed.includes(videoId))return;
   var db=DB.load();
   var visibleVideos=(db.videos||[]).filter(function(v){return v.visible!==false;});
