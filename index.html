@@ -673,16 +673,98 @@ var DB={
     },400);
   },
   reload:function(){
+    // Load local first
+    var local=null;
+    try{var raw=localStorage.getItem(DB_KEY);if(raw)local=JSON.parse(raw);}catch(e){}
     if(location.protocol!=='file:'){
       try{
         var xhr=new XMLHttpRequest();xhr.open('GET','/api/db',false);xhr.send(null);
         if(xhr.status===200&&xhr.responseText){
           var s=JSON.parse(xhr.responseText);
-          if(s&&Array.isArray(s.users)){this._cache=this.migrate(s);try{localStorage.setItem(DB_KEY,JSON.stringify(this._cache));}catch(e){}return this._cache;}
+          if(s&&typeof s==='object'){
+            // Merge server + local so neither side loses data
+            this._cache=this.mergeDb(s,local||{});
+            this._cache=this.migrate(this._cache);
+            try{localStorage.setItem(DB_KEY,JSON.stringify(this._cache));}catch(e){}
+            return this._cache;
+          }
         }
       }catch(e){}
     }
     this._cache=null;return this.load();
+  },
+  // Merge two DB objects: union array items by id (or code), prefer newer / non-empty
+  mergeDb:function(server,local){
+    var out={};
+    var keys={};
+    Object.keys(server||{}).forEach(function(k){keys[k]=1;});
+    Object.keys(local||{}).forEach(function(k){keys[k]=1;});
+    var self=this;
+    Object.keys(keys).forEach(function(k){
+      var sv=server?server[k]:undefined, lv=local?local[k]:undefined;
+      if(Array.isArray(sv)||Array.isArray(lv)){
+        out[k]=self.mergeArrayById(sv||[],lv||[]);
+      }else if(typeof sv==='object'&&sv&&typeof lv==='object'&&lv&&!Array.isArray(sv)&&!Array.isArray(lv)){
+        out[k]=Object.assign({},sv,lv);
+      }else if(sv!==undefined&&sv!==null){
+        out[k]=sv;
+      }else{
+        out[k]=lv;
+      }
+    });
+    return out;
+  },
+  mergeArrayById:function(a,b){
+    var map={}, order=[];
+    function keyOf(item){
+      if(!item||typeof item!=='object')return null;
+      if(item.id)return String(item.id);
+      if(item.code)return 'code:'+String(item.code).toLowerCase();
+      if(item.transactionId)return 'tx:'+String(item.transactionId).toLowerCase();
+      return null;
+    }
+    function add(item){
+      var k=keyOf(item);
+      if(!k){order.push(item);return;}
+      if(!map[k]){map[k]=item;order.push(k);}
+      else{
+        // Prefer item with more fields / later timestamp
+        var prev=map[k], score=function(x){
+          var s=0;
+          if(x.receipt)s+=5;
+          if(x.account)s+=2;
+          if(x.holder)s+=2;
+          if(x.status&&x.status!=='Pending')s+=3;
+          if(x.reviewedAt)s+=Number(x.reviewedAt)||0;
+          if(x.submittedAt)s+=Number(x.submittedAt)/1e15;
+          if(x.updatedAt)s+=Number(x.updatedAt)/1e15;
+          if(x.isPaid)s+=2;
+          return s;
+        };
+        if(score(item)>=score(prev))map[k]=item;
+      }
+    }
+    (a||[]).forEach(add);
+    (b||[]).forEach(add);
+    return order.map(function(x){return typeof x==='string'?map[x]:x;}).filter(Boolean);
+  },
+  // Force immediate push to KV (no debounce) for critical writes
+  saveNow:function(){
+    if(!this._cache)return;
+    try{
+      localStorage.setItem(DB_KEY,JSON.stringify(this._cache));
+      window.dispatchEvent(new CustomEvent('adspark:db-updated',{detail:{source:'local'}}));
+    }catch(e){console.error('DB save error',e);}
+    if(location.protocol==='file:')return;
+    try{
+      var xhr=new XMLHttpRequest();
+      xhr.open('POST','/api/db',false);
+      xhr.setRequestHeader('Content-Type','application/json');
+      xhr.send(JSON.stringify(this._cache));
+    }catch(e){
+      // fallback async
+      fetch('/api/db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(this._cache)}).catch(function(){});
+    }
   },
   migrate:function(db){
     var d=this.seed();
@@ -948,20 +1030,30 @@ function submitPlanPayment(){
     var img=new Image();
     img.onerror=function(){alert('Receipt image could not be processed. Please choose another image.');};
     img.onload=function(){
-      var max=1200,scale=Math.min(1,max/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));
+      var max=800,scale=Math.min(1,max/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));
       var canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
       var ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
-      var receipt=canvas.toDataURL('image/jpeg',0.72);
+      var receipt=canvas.toDataURL('image/jpeg',0.45);
       var latest=DB.reload();
       if(latest.paymentRequests.some(function(r){return String(r.transactionId||'').toLowerCase()===tx.toLowerCase();})){alert('This transaction ID has already been submitted.');return;}
       var req={id:uid(),userId:u.id,username:u.username,planId:plan.id,planName:plan.title,method:method.name,methodId:method.id,amount:amount,originalAmount:Number(plan.fee),couponCode:coupon?coupon.code:'',discount:discount,transactionId:tx,receipt:receipt,status:'Pending',submittedAt:Date.now(),reviewAfter:Date.now()};
-      latest.paymentRequests=latest.paymentRequests||[];latest.paymentRequests.push(req);
+      latest.paymentRequests=latest.paymentRequests||[];
+      latest.paymentRequests.push(req);
       if(coupon){var c=(latest.coupons||[]).find(function(x){return x.id===coupon.id;});if(c)c.usedCount=(c.usedCount||0)+1;}
-      DB._cache=latest;DB.save();
-      if(!latest.paymentRequests.some(function(x){return x.id===req.id;})){alert('Could not save payment request. Please try a smaller screenshot or clear browser storage.');return;}
+      DB._cache=latest;
+      // Immediate sync so admin panel sees it
+      if(DB.saveNow)DB.saveNow();else DB.save();
+      // Verify locally
+      var check=null;
+      try{check=JSON.parse(localStorage.getItem(DB_KEY));}catch(e){}
+      if(!check||!(check.paymentRequests||[]).some(function(x){return x.id===req.id;})){
+        alert('Could not save payment request. Please try a smaller screenshot or clear browser storage.');
+        return;
+      }
       adminLog('plan_payment_submitted',u.username+' / '+plan.title);
-      document.getElementById('buyPaymentStatus').innerHTML='Request submitted successfully. Admin will review and activate your plan shortly.';
-      startPaymentWait(req.id);window.__adsParkCoupon=null;
+      document.getElementById('buyPaymentStatus').innerHTML='✅ Request submitted successfully. Admin will review and activate your plan shortly.';
+      window.__adsParkCoupon=null;
+      try{closeBuyModal();}catch(e){}
     };
     img.src=reader.result;
   };
@@ -1803,6 +1895,8 @@ function adminNav(screen){
   document.querySelectorAll('.admin-nav button[data-screen]').forEach(function(b){
     b.classList.toggle('active',b.getAttribute('data-screen')===screen);
   });
+  // Merge latest server data before rendering admin screens
+  try{DB.reload();}catch(e){}
   var c=document.getElementById('adminContent');
   if(!c)return;
   var map={
@@ -2222,7 +2316,7 @@ function adminSavePaymentMethod(){
     db.paymentMethods.push(obj);
   }
   DB._cache=db;
-  DB.save();
+  if(DB.saveNow)DB.saveNow();else DB.save();
   adminLog('payment_method_saved',name);
   renderPaymentAccounts(true);
   alert('✅ Payment method saved: '+name+(obj.account?' ('+obj.account+')':''));
@@ -2243,8 +2337,9 @@ function viewPaymentReceipt(id){
   wrap.addEventListener('click',function(e){if(e.target===wrap)wrap.remove();});
 }
 function adminPaymentRequests(){
-  var db=DB.reload(),items=db.paymentRequests||[];
-  var html='<div class="admin-head"><div><h1>Payment Requests</h1><p>Open and verify each receipt. Approve or reject immediately after checking the transaction.</p></div></div><div class="admin-card"><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Method</th><th>Amount</th><th>Transaction ID</th><th>Receipt</th><th>Status</th><th>Wait</th><th>Actions</th></tr></thead><tbody>';
+  var db=DB.reload(); // merge server+local
+  var items=db.paymentRequests||[];
+  var html='<div class="admin-head"><div><h1>Payment Requests</h1><p>Open and verify each receipt. Approve or reject immediately after checking the transaction.</p></div><button class="admin-btn ghost" onclick="adminNav(\'paymentRequests\')">🔄 Refresh</button></div><div class="admin-card"><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>User</th><th>Plan</th><th>Method</th><th>Amount</th><th>Transaction ID</th><th>Receipt</th><th>Status</th><th>Wait</th><th>Actions</th></tr></thead><tbody>';
   html+=items.length?items.slice().reverse().map(function(r){
     var ready=true,pending=r.status==='Pending';  /* review wait removed — admin can act immediately */
     return '<tr><td>'+esc(r.username)+'</td><td>'+esc(r.planName||'—')+'</td><td>'+esc(r.method)+'</td><td>'+money(r.amount)+'</td><td class="mono">'+esc(r.transactionId)+'</td><td>'+(r.receipt?'<button type="button" class="admin-btn ghost" onclick="viewPaymentReceipt(\''+r.id+'\')">View Screenshot</button>':'<span class="txt-muted">No receipt</span>')+'</td><td>'+esc(r.status)+'</td><td><span class="payment-review-count" data-review-after="'+Number(r.reviewAfter||0)+'">'+(ready?'Ready':'Calculating…')+'</span></td><td>'+(pending?'<button type="button" class="admin-btn ok payment-review-action" data-review-after="'+Number(r.reviewAfter||0)+'" '+(!ready?'disabled':'')+' onclick="adminReviewDeposit(\''+r.id+'\',true)">Approve</button> <button type="button" class="admin-btn danger payment-review-action" data-review-after="'+Number(r.reviewAfter||0)+'" '+(!ready?'disabled':'')+' onclick="adminReviewDeposit(\''+r.id+'\',false)">Reject</button>':'—')+'</td></tr>';
@@ -2298,8 +2393,8 @@ function adminReviewDeposit(id,approve){
     }
   }
   DB._cache=db;
-  DB.save();
-  // Local verify only (avoid race with async KV push)
+  if(DB.saveNow)DB.saveNow();else DB.save();
+  // Local verify only
   try{
     var raw=localStorage.getItem(DB_KEY);
     var verify=raw?JSON.parse(raw):null;
